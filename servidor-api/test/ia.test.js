@@ -97,9 +97,9 @@ test("sem token a função fica desligada", async () => {
   assert.equal(await criarIa({ repo: "h3/app", dir: "x", buscar: async () => assert.fail() }).listar(), null);
 });
 
-async function servidor(plano) {
+async function servidor(plano, dev) {
   const auditoria = [];
-  const sessao = { conta: { id: 1, email: "a@b.c" }, assinatura: { id: 1, plano: { nome: plano } }, validadaEm: Date.now() };
+  const sessao = { conta: { id: 1, email: "a@b.c" }, assinatura: { id: 1, plano: { nome: plano }, dev }, validadaEm: Date.now() };
   const banco = { lerSessao: (h) => (h ? sessao : null), registrarAuditoria: (a) => auditoria.push(a) };
   const ia = criarIa({ repo: "h3/app", token: "tk", dir: await mkdtemp(join(tmpdir(), "ia-")), buscar: github() });
   const api = createServer(criarApp({ config: { revalidarMs: 1e12 }, banco, central: {}, ia }));
@@ -132,6 +132,15 @@ test("outro plano, ou sem login, não vê nem baixa", async () => {
       assert.equal((await fetch(base + u, { headers: auth })).status, 404);
       assert.equal((await fetch(base + u)).status, 401);
     }
+  } finally {
+    api.close();
+  }
+});
+
+test("cliente em modo DEV da Central vê os instaladores, qualquer que seja o plano", async () => {
+  const { api, base } = await servidor("10 máquinas", true);
+  try {
+    assert.equal((await fetch(`${base}/api/downloads-ia`, { headers: auth })).status, 200);
   } finally {
     api.close();
   }

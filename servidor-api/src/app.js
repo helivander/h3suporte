@@ -529,13 +529,14 @@ ${id}`;
   }
 
   /**
-   * Instaladores com IA: só para assinatura de um dos planos de `planosIa` (padrão DEV). Quem não tem o plano recebe
-   * o mesmo 404 de uma rota que não existe, sem revelar que o arquivo existe.
+   * Instaladores com IA: só para cliente em modo DEV na Central ou assinatura de um dos planos de `planosIa`. Os demais
+   * recebem o mesmo 404 de uma rota que não existe, sem revelar que o arquivo existe.
    */
   async function instaladoresIa(req, res, rota, url) {
     const sessao = await autenticar(req);
     const plano = String(sessao.assinatura?.plano?.nome ?? "").trim().toLowerCase();
-    if (!ia || !planosIa.includes(plano)) return erro(res, 404, "Não encontrado.");
+    // O modo DEV da Central é um marcador do cliente (`assinatura.dev`), não o nome do plano.
+    if (!ia || !(sessao.assinatura?.dev === true || planosIa.includes(plano))) return erro(res, 404, "Não encontrado.");
     let lista;
     try {
       lista = await ia.listar();

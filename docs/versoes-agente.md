@@ -9,7 +9,7 @@ O H3 Suporte tem **duas versões do app de acesso (Windows e macOS)**. A diferen
 | Arquivo (macOS) | `h3suporte-<versão>-<arch>.dmg` e `h3suporte-<versão>-macos-<apple-silicon\|intel>.pkg` | os mesmos com `-ia` antes da extensão (`-aarch64-ia.dmg`, `-macos-apple-silicon-ia.pkg`) |
 | Botão do robô na barra da sessão | não existe | existe |
 | Painel do assistente (`AiChatPanel`) | não é montado na sessão | montado |
-| Quem baixa | qualquer cliente com assinatura | **somente assinatura com plano DEV** (`PLANOS_IA` no servidor-api) |
+| Quem baixa | qualquer cliente com assinatura | **somente cliente em modo DEV na Central** (`assinatura.dev`) ou plano listado em `PLANOS_IA` no servidor-api |
 | Onde fica o instalador | release público do GitHub + lista assinada do atualizador | **só artefato do workflow**, fora do release (não é privado: veja Limites) (`h3suporte-ia-windows-x86_64`, `h3suporte-ia-macos-aarch64`, `h3suporte-ia-macos-x86_64`; 30 dias) |
 | Atualização automática | sim, pela lista assinada | **não**: o build `-ia` nunca procura atualização |
 
