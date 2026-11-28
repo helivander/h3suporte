@@ -13,6 +13,7 @@ import '../../models/h3_comandos_rapidos.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../models/state_model.dart';
+import 'h3_acoes_sessao.dart';
 
 /// Anunciado pelo agente que sabe travar teclado e mouse separadamente.
 const kH3TravaSeparada = 'h3_input_lock';
@@ -64,12 +65,42 @@ class H3PainelSessao extends StatelessWidget {
         controles[kShortcutActionSendCtrlAltDel]);
     bloco(Icons.lock, 'Bloquear sessão', controles[kShortcutActionInsertLock]);
     bloco(Icons.refresh, 'Atualizar', controles[kShortcutActionRefresh]);
+    // Ações atendidas pelo agente só aparecem se a máquina já souber atendê-las.
+    final agente = podeControlar && pi.platformAdditions[kH3Acoes] == true;
+    final windows = pi.platform == kPeerPlatformWindows;
+    if (agente && pi.platform != kPeerPlatformMacOS) {
+      blocos.add(Obx(() {
+        final oculto = ffi.h3FundoOculto.value;
+        return _bloco(t, Icons.wallpaper, 'Plano de fundo', () {
+          pedirAcaoH3(ffi, oculto ? 'mostrar-fundo' : 'ocultar-fundo');
+          ffi.h3FundoOculto.value = !oculto;
+        }, oculto);
+      }));
+    }
     bloco(
         Icons.photo_camera, 'Captura', controles[kShortcutActionScreenshot]);
+    bloco(Icons.notifications, 'Notificar', () => notificarH3(ffi));
     if (podeControlar &&
         (pi.platform == kPeerPlatformWindows ||
             pi.platform == kPeerPlatformMacOS)) {
       bloco(Icons.public, 'Abrir site', () => _abrirSite(rodar));
+    }
+    if (podeControlar) {
+      bloco(Icons.integration_instructions, 'Script', () => scriptH3(ffi));
+    }
+    if (podeControlar && m.permissions['clipboard'] != false) {
+      bloco(
+          Icons.content_paste,
+          'Enviar cópia',
+          () => bind.sessionToggleOption(
+              sessionId: ffi.sessionId, value: 'h3-enviar-copia'));
+      if (agente) {
+        bloco(Icons.download, 'Trazer cópia',
+            () => pedirAcaoH3(ffi, 'trazer-copia'));
+      }
+    }
+    if (agente) {
+      bloco(Icons.group_add, 'Convidado', () => pedirAcaoH3(ffi, 'convite'));
     }
     if (podeControlar && pi.platform == kPeerPlatformWindows) {
       bloco(Icons.monitor_heart, 'Tarefas',
@@ -173,6 +204,13 @@ class H3PainelSessao extends StatelessWidget {
             _titulo(t, 'Ajustes'),
             ...ajustes(),
             _titulo(t, 'Arquivos'),
+            if (podeControlar && m.permissions['file'] != false)
+              _item(
+                  t,
+                  Icons.upload_file,
+                  'Enviar arquivo',
+                  'Vai para a Área de Trabalho · ou arraste e solte na tela',
+                  () => escolherEEnviarH3(context, id, ffi)),
             _item(
                 t,
                 Icons.folder_open,
@@ -190,6 +228,30 @@ class H3PainelSessao extends StatelessWidget {
                 'Reconecta a sessão de tela',
                 () => ffi.ffiModel
                     .reconnect(ffi.dialogManager, ffi.sessionId, false)),
+            if (agente && windows && m.permissions['restart'] != false) ...[
+              _item(
+                  t,
+                  Icons.restart_alt,
+                  'Reiniciar agente',
+                  'Reinicia o serviço do agente de tela',
+                  () => confirmarAcaoH3(
+                      ffi,
+                      'reiniciar-servico',
+                      'Reiniciar agente',
+                      'A sessão vai cair por alguns segundos. Continuar?')),
+              _item(
+                  t,
+                  Icons.medical_services,
+                  'Recuperar conexão',
+                  'Reinstala o agente de tela — use se nada mais resolver',
+                  () => confirmarAcaoH3(
+                      ffi,
+                      'recuperar',
+                      'Recuperar conexão',
+                      'O agente será baixado e reinstalado. A máquina pode ficar '
+                          'alguns minutos sem acesso. Continuar?'),
+                  cor: t.perigo),
+            ],
             _item(t, Icons.close_rounded, 'Encerrar sessão',
                 'Desconecta desta máquina', () async {
               if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) return;

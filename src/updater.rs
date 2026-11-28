@@ -109,6 +109,27 @@ pub fn manually_check_update() -> ResultType<()> {
     Ok(())
 }
 
+static H3_FORCAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Verdadeiro enquanto a recuperação pedida pelo técnico reinstala a versão publicada.
+pub fn h3_forcar() -> bool {
+    H3_FORCAR.load(Ordering::SeqCst)
+}
+
+/// Reinstala o último release, mesmo que já seja a versão atual e haja sessão ativa.
+#[cfg(windows)]
+pub fn h3_recuperar() {
+    if H3_FORCAR.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        if let Err(e) = check_update(true) {
+            log::error!("h3: falha ao recuperar o agente: {}", e);
+        }
+        H3_FORCAR.store(false, Ordering::SeqCst);
+    });
+}
+
 #[allow(dead_code)]
 pub fn stop_auto_update() {
     let sender = TX_MSG.lock().unwrap();
@@ -235,7 +256,7 @@ fn check_update(manually: bool) -> ResultType<()> {
         // We have checked if the `conns` is empty before, but we need to check again.
         // No need to care about the downloaded file here, because it's rare case that the `conns` are empty
         // before the download, but not empty after the download.
-        if has_no_active_conns() {
+        if h3_forcar() || has_no_active_conns() {
             #[cfg(target_os = "windows")]
             update_new_version(update_msi, version, &file_path, &artifact.sha256);
             #[cfg(target_os = "macos")]

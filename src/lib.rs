@@ -17,6 +17,7 @@ mod client;
 mod lan;
 pub mod acessos;
 pub mod h3_registro;
+pub mod h3_acoes;
 pub mod plano;
 #[cfg(not(any(target_os = "ios")))]
 mod rendezvous_mediator;

@@ -3204,6 +3204,9 @@ impl LoginConfigHandler {
     // `toggle_option()` is only called in a session.
     // Custom client advanced settings will not effect this function.
     pub fn toggle_option(&mut self, name: String) -> Option<Message> {
+        if let Some(acao) = name.strip_prefix("h3-acao:") {
+            return Some(crate::h3_acoes::pedido(acao));
+        }
         let mut option = OptionMessage::default();
         let mut config = self.load_config();
         if name == "show-remote-cursor" {

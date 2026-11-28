@@ -4043,6 +4043,7 @@ class FFI {
 
   late final SessionID sessionId;
   final h3PainelAberto = false.obs;
+  final h3FundoOculto = false.obs;
   final h3TravaTeclado = false.obs;
   final h3TravaMouse = false.obs;
   late final ImageModel imageModel; // session

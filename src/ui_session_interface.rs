@@ -391,6 +391,11 @@ impl<T: InvokeUiSession> Session<T> {
     }
 
     pub fn toggle_option(&self, name: String) {
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        if name == "h3-enviar-copia" {
+            crate::h3_acoes::enviar_copia(self.clone());
+            return;
+        }
         let msg = self.lc.write().unwrap().toggle_option(name.clone());
         #[cfg(all(target_os = "windows", not(feature = "flutter")))]
         if name == keys::OPTION_ENABLE_FILE_COPY_PASTE {

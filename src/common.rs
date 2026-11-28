@@ -1181,7 +1181,11 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
     let release_id = release_id_from_update_url(&response_url)?;
     let latest_release_version = display_version_from_release_id(&release_id)?;
 
-    if get_version_number(&latest_release_version) > get_version_number(crate::VERSION) {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let forcar = crate::updater::h3_forcar();
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    let forcar = false;
+    if forcar || get_version_number(&latest_release_version) > get_version_number(crate::VERSION) {
         #[cfg(feature = "flutter")]
         {
             let mut m = HashMap::new();

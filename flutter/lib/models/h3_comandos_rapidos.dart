@@ -214,6 +214,35 @@ Future<void> executarComandoRapido(
   }
 }
 
+/// Abre um terminal na máquina e digita [script] linha a linha.
+Future<void> executarScript(
+    SessionID sessionId, String script, String plataforma) async {
+  if (_executando.contains(sessionId)) return;
+  final terminal = plataforma == kPeerPlatformMacOS
+      ? 'Terminal'
+      : plataforma == kPeerPlatformWindows
+          ? 'powershell'
+          : null;
+  if (terminal == null) {
+    await _tecla(sessionId, 'ctrl+alt+t');
+  } else {
+    await executarComandoRapido(
+        sessionId, H3Comando.executar('Script', terminal), plataforma);
+  }
+  _executando.add(sessionId);
+  try {
+    // O terminal precisa estar pronto antes da primeira linha.
+    await Future.delayed(const Duration(milliseconds: 2500));
+    for (final linha in script.split('\n')) {
+      await bind.sessionInputString(sessionId: sessionId, value: linha);
+      await _tecla(sessionId, 'Return');
+      await Future.delayed(const Duration(milliseconds: 150));
+    }
+  } finally {
+    _executando.remove(sessionId);
+  }
+}
+
 Future<void> _tecla(SessionID sessionId, String combinacao) async {
   final k = parseAiKeyCombo(combinacao);
   if (k == null) return;

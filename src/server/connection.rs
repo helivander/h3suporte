@@ -2020,6 +2020,12 @@ impl Connection {
             all(target_os = "macos", feature = "unix-file-copy-paste")
         ))]
         let mut platform_additions = serde_json::Map::new();
+        #[cfg(any(
+            target_os = "windows",
+            target_os = "linux",
+            all(target_os = "macos", feature = "unix-file-copy-paste")
+        ))]
+        platform_additions.insert("h3_acoes".into(), json!(true));
         #[cfg(target_os = "linux")]
         {
             if crate::platform::current_is_wayland() {
@@ -2387,6 +2393,65 @@ impl Connection {
                 }
             }
         }
+    }
+
+    /// Ações do menu lateral do técnico; exigem controle remoto com teclado e mouse liberados.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    async fn h3_acao(&mut self, nome: String) {
+        use crate::h3_acoes;
+        let resultado = if !(self.is_remote() && self.peer_keyboard_enabled()) {
+            Err("O acesso não tem permissão de controle.".to_owned())
+        } else {
+            match nome.as_str() {
+                "convite" => h3_acoes::convite(),
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                "ocultar-fundo" => {
+                    let mut fundo = WALLPAPER_REMOVER.lock().unwrap();
+                    if fundo.is_none() {
+                        WallPaperRemover::new()
+                            .map(|r| *fundo = Some(r))
+                            .map(|_| String::new())
+                            .map_err(|e| format!("Não foi possível ocultar o plano de fundo: {e}"))
+                    } else {
+                        Ok(String::new())
+                    }
+                }
+                #[cfg(any(target_os = "windows", target_os = "linux"))]
+                "mostrar-fundo" => {
+                    *WALLPAPER_REMOVER.lock().unwrap() = None;
+                    Ok(String::new())
+                }
+                "trazer-copia"
+                    if self.clipboard_enabled()
+                        && crate::get_builtin_option(keys::OPTION_ONE_WAY_CLIPBOARD_REDIRECTION)
+                            != "Y" =>
+                {
+                    let (versao, plataforma) =
+                        (self.lr.version.clone(), self.lr.my_platform.clone());
+                    let lida = tokio::task::spawn_blocking(move || {
+                        crate::clipboard::get_current_clipboard_msg(
+                            &versao,
+                            &plataforma,
+                            crate::clipboard::ClipboardSide::Host,
+                        )
+                    })
+                    .await;
+                    match lida {
+                        Ok(Some(msg)) => return self.send(msg).await,
+                        _ => Err("A área de transferência da máquina está vazia.".to_owned()),
+                    }
+                }
+                #[cfg(windows)]
+                "reiniciar-servico" if self.restart => h3_acoes::reiniciar_servico(),
+                #[cfg(windows)]
+                "recuperar" if self.restart => {
+                    crate::updater::h3_recuperar();
+                    Ok(String::new())
+                }
+                _ => Err("Ação indisponível ou sem permissão nesta máquina.".to_owned()),
+            }
+        };
+        self.send(h3_acoes::resultado(&nome, resultado)).await;
     }
 
     fn peer_keyboard_enabled(&self) -> bool {
@@ -4156,6 +4221,8 @@ impl Connection {
                         self.send(crate::h3_registro::definir_senha(pedido, permitido).await)
                             .await;
                     }
+                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                    Some(misc::Union::H3Action(a)) => self.h3_acao(a.name).await,
                     // Only to a connection the cursor service would send the shape to.
                     #[cfg(not(any(target_os = "android", target_os = "ios")))]
                     Some(misc::Union::RequestCursorData(id)) => {

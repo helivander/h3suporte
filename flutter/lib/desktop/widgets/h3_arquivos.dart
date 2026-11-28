@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import '../../common/widgets/h3_estilo.dart';
 import '../../models/file_model.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
+import 'h3_acoes_sessao.dart';
 
 const _kPastasSalvas = 'h3-pastas-salvas';
 
@@ -45,6 +47,7 @@ class _H3ArquivosViewState extends State<H3ArquivosView> {
   var _ultimoCliqueMs = 0;
   late final Worker _aoMudarPasta;
   late final Worker _aoMudarTarefas;
+  late final Timer _envioPendente;
 
   FileModel get _model => widget.ffi.fileModel;
   FileController get _remoto => _model.remoteController;
@@ -68,10 +71,35 @@ class _H3ArquivosViewState extends State<H3ArquivosView> {
       }
       _qtdTarefas = jobs.length;
     });
+    _envioPendente = Timer.periodic(
+        const Duration(seconds: 1), (_) => _enviarPendentes());
+  }
+
+  /// Arquivos escolhidos ou soltos na tela de acesso: vão para a Área de Trabalho.
+  void _enviarPendentes() {
+    final chave = chaveEnvioH3(widget.peerId);
+    final pedido = bind.mainGetLocalOption(key: chave);
+    final inicio = _remoto.options.value.home;
+    if (pedido.isEmpty || inicio.isEmpty) return;
+    bind.mainSetLocalOption(key: chave, value: '');
+    final destino = DirectoryData(
+        FileDirectory()..path = PathUtil.join(inicio, 'Desktop', _windows),
+        _remoto.options.value);
+    try {
+      _enviar(
+          (jsonDecode(pedido) as List)
+              .map((e) => _entradaLocal(e.toString()))
+              .whereType<Entry>()
+              .toList(),
+          destino);
+    } on FormatException catch (e) {
+      debugPrint('Envio pendente inválido: $e');
+    }
   }
 
   @override
   void dispose() {
+    _envioPendente.cancel();
     _aoMudarPasta.dispose();
     _aoMudarTarefas.dispose();
     _filtro.dispose();
@@ -186,13 +214,15 @@ class _H3ArquivosViewState extends State<H3ArquivosView> {
     _ancora = e;
   }
 
-  void _enviar(List<Entry> entradas) {
-    if (entradas.isEmpty || _pasta.isEmpty || _pasta == '/') return;
+  void _enviar(List<Entry> entradas, [DirectoryData? destino]) {
+    if (entradas.isEmpty) return;
+    if (destino == null && (_pasta.isEmpty || _pasta == '/')) return;
     final itens = SelectedItems(isLocal: true);
     for (final e in entradas) {
       itens.add(e);
     }
-    _model.localController.sendFiles(itens, _remoto.directoryData());
+    _model.localController
+        .sendFiles(itens, destino ?? _remoto.directoryData());
   }
 
   Entry? _entradaLocal(String path) {

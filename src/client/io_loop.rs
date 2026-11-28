@@ -2488,6 +2488,9 @@ impl<T: InvokeUiSession> Remote<T> {
                         let sessao = self.handler.lc.read().unwrap().session_id;
                         crate::h3_registro::responder(sessao, r);
                     }
+                    Some(misc::Union::H3ActionResult(r)) => {
+                        crate::h3_acoes::responder(&self.handler, r);
+                    }
                     _ => {}
                 },
                 Some(message::Union::TestDelay(t)) => {
