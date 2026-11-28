@@ -32,6 +32,9 @@ App ──► baixa rustdesk-update.json e .sig do release, confere a assinatura
   - **portátil:** a própria janela baixa e aplica (confere a cada 15 s se não há acesso em andamento).
 - **Mac:** baixa o `.dmg` e instala pelo serviço (precisa do serviço instalado). Desde o build `v1.5.3-10` o app,
   o `.dmg` e o `.pkg` saem assinados com Developer ID e notarizados: abrem sem aviso do Gatekeeper.
+  Instalar o `.pkg` à mão por cima reinicia o serviço e o agente (`res/mac-pkg-scripts/postinstall`): um acesso em
+  andamento cai e volta. A janela que já estava aberta só troca depois de ⌘Q, e o agente da tela de login ou de outra
+  sessão de usuário só no próximo login.
 - **Linux e Android:** o aviso abre a página do release para baixar.
 - **Builds de teste** (`v1.5.3-1`, `v1.5.3-2`…) são pré-release e nunca são oferecidos aos clientes.
 

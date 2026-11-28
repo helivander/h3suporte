@@ -1,0 +1,18 @@
+#!/bin/sh
+# O .pkg troca os arquivos, mas o serviço e o agente seguem rodando o programa antigo até serem reiniciados.
+# Só reinicia o que já está carregado no launchd (instalação nova não tem nada) e nunca faz a instalação falhar.
+# $3 é o volume de destino: instalando em outro disco, não mexe no sistema em uso.
+[ "${3:-/}" = "/" ] || exit 0
+
+reiniciar() {
+  launchctl print "$1" >/dev/null 2>&1 && launchctl kickstart -k "$1"
+}
+
+reiniciar system/com.carriez.H3Suporte_service
+
+# ponytail: só o usuário da tela; o agente da tela de login ou de outra sessão troca no próximo login.
+uid="$(stat -f %u /dev/console)"
+if [ "$uid" != 0 ]; then
+  reiniciar "gui/$uid/com.carriez.H3Suporte_server" || reiniciar "user/$uid/com.carriez.H3Suporte_server"
+fi
+exit 0

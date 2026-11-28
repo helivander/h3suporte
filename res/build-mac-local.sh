@@ -62,7 +62,7 @@ pkgbuild --analyze --root "$SAIDA/.pkgroot" "$SAIDA/.pkg.plist" >/dev/null
   /usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$SAIDA/.pkg.plist"
 for tentativa in 1 2 3 4 5 6 7 8; do
   pkgbuild --root "$SAIDA/.pkgroot" --component-plist "$SAIDA/.pkg.plist" --install-location /Applications \
-    --identifier br.com.h3info.h3suporte --version "$VERSAO" ${ID_PKG:+--sign "$ID_PKG" --timestamp} "$BASE.pkg" >/dev/null && break
+    --scripts res/mac-pkg-scripts --identifier br.com.h3info.h3suporte --version "$VERSAO" ${ID_PKG:+--sign "$ID_PKG" --timestamp} "$BASE.pkg" >/dev/null && break
   [ "$tentativa" = 8 ] && exit 1
   sleep 3
 done

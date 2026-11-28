@@ -1315,7 +1315,7 @@ jobs:
             assinar=(--sign "$MACOS_INSTALLER_IDENTITY" --keychain rustdesk.keychain --timestamp)
           fi
           pkgbuild --root pkgroot --component-plist pkg-components.plist --install-location /Applications \
-            --identifier br.com.h3info.h3suporte --version "${{ env.VERSION }}" "${assinar[@]}" "$pkg"
+            --scripts res/mac-pkg-scripts --identifier br.com.h3info.h3suporte --version "${{ env.VERSION }}" "${assinar[@]}" "$pkg"
           if [ ${#assinar[@]} -gt 0 ]; then
             pkgutil --check-signature "$pkg"
             if [ -n "$MACOS_NOTARIZE_JSON" ]; then
