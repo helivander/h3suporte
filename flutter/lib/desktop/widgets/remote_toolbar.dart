@@ -8,6 +8,7 @@ import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/display.dart';
 import 'package:flutter_hbb/common/widgets/toolbar.dart';
+import 'package:flutter_hbb/desktop/widgets/h3_painel_sessao.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:flutter_hbb/models/h3_comandos_rapidos.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -717,6 +718,10 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       if (hide.value) {
         return const SizedBox.shrink();
       }
+      // A tela de acesso usa o menu lateral; a barra segue só na câmera.
+      if (widget.ffi.connType == ConnType.defaultConn) {
+        return _buildMenuLateral(context);
+      }
       final edge = _edge.value;
       final isHorizontal = _isHorizontalEdge(edge);
 
@@ -761,6 +766,98 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         ],
       );
     });
+  }
+
+  double _alturaBotaoMenu = 0;
+
+  Widget _buildMenuLateral(BuildContext context) {
+    return Theme(
+      data: themeData(),
+      child: LayoutBuilder(
+        builder: (context, area) => Obx(() {
+          if (widget.ffi.h3PainelAberto.isTrue) {
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: -1, end: 0),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                builder: (_, dx, child) => FractionalTranslation(
+                    translation: Offset(dx, 0), child: child),
+                child: SizedBox(
+                  width: 320,
+                  height: area.maxHeight,
+                  child: H3PainelSessao(
+                      id: widget.id,
+                      ffi: widget.ffi,
+                      ajustes: () => _ajustesMenuLateral(context)),
+                ),
+              ),
+            );
+          }
+          return _buildBotaoMenu(context, area.maxHeight);
+        }),
+      ),
+    );
+  }
+
+  /// Hambúrguer na borda esquerda; arraste na vertical para não cobrir a tela.
+  Widget _buildBotaoMenu(BuildContext context, double altura) {
+    final t = H3Tokens.of(context);
+    const raio = BorderRadius.horizontal(right: Radius.circular(12));
+    return StatefulBuilder(
+      builder: (context, mover) => Align(
+        alignment: Alignment(-1, _alturaBotaoMenu),
+        child: GestureDetector(
+          onVerticalDragUpdate: (d) => mover(() => _alturaBotaoMenu =
+              (_alturaBotaoMenu + d.delta.dy * 2 / altura).clamp(-1.0, 1.0)),
+          child: Tooltip(
+            message: 'Menu da sessão',
+            child: Material(
+              color: t.painel.withOpacity(0.92),
+              elevation: 6,
+              shape: RoundedRectangleBorder(
+                  borderRadius: raio, side: BorderSide(color: t.linha2)),
+              child: InkWell(
+                borderRadius: raio,
+                onTap: () => widget.ffi.h3PainelAberto.value = true,
+                child: SizedBox(
+                    width: 34,
+                    height: 46,
+                    child:
+                        Icon(Icons.menu_rounded, color: t.destaque, size: 22)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Os mesmos menus da barra, desenhados como linhas dentro do painel.
+  List<Widget> _ajustesMenuLateral(BuildContext context) {
+    final privacidade = PrivacyModeState.find(widget.id);
+    final variosMonitores = (privacidade.isEmpty ||
+            allowDisplaySwitchInPrivacyMode(pi, privacidade.value)) &&
+        pi.displaysCount.value > 1;
+    return [
+      if (variosMonitores)
+        _MonitorMenu(
+            id: widget.id,
+            ffi: widget.ffi,
+            edge: _ToolbarEdge.top,
+            setRemoteState: widget.setRemoteState),
+      _DisplayMenu(
+          id: widget.id,
+          ffi: widget.ffi,
+          state: widget.state,
+          setFullscreen: _setFullscreen),
+      _KeyboardMenu(id: widget.id, ffi: widget.ffi),
+      _QuickCommandsMenu(id: widget.id, ffi: widget.ffi),
+      _ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state),
+      _ChatMenu(id: widget.id, ffi: widget.ffi),
+      if (!isWeb) _VoiceCallMenu(id: widget.id, ffi: widget.ffi),
+    ].map<Widget>((menu) => _MenuEmLinha(child: menu)).toList();
   }
 
   Widget _buildDragPreview(BuildContext context, _ToolbarEdge edge,
@@ -865,58 +962,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       state: widget.state,
       setFullscreen: _setFullscreen,
     ));
-    // Do not show keyboard for camera connection type.
-    if (widget.ffi.connType == ConnType.defaultConn) {
-      toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
-    }
-    if (widget.ffi.connType == ConnType.defaultConn) {
-      toolbarItems.add(_QuickCommandsMenu(id: widget.id, ffi: widget.ffi));
-    }
-    if (widget.ffi.connType == ConnType.defaultConn) {
-      toolbarItems.add(Obx(() {
-        final ativo = widget.ffi.h3PainelAberto.isTrue;
-        final t = H3Tokens.of(context);
-        return _IconMenuButton(
-          icon: SizedBox(
-              width: _ToolbarTheme.buttonSize,
-              height: _ToolbarTheme.buttonSize,
-              child: Icon(Icons.view_sidebar_rounded,
-                  color: ativo ? t.destaqueTinta : t.texto, size: 20)),
-          tooltip: 'Menu lateral',
-          color: ativo
-              ? _ToolbarTheme.blueColor(context)
-              : _ToolbarTheme.inactiveColor(context),
-          hoverColor: ativo
-              ? _ToolbarTheme.hoverBlueColor(context)
-              : _ToolbarTheme.hoverInactiveColor(context),
-          onPressed: () => widget.ffi.h3PainelAberto.toggle(),
-        );
-      }));
-    }
     toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
-    if (kH3IaBuild &&
-        !isWeb &&
-        widget.ffi.connType == ConnType.defaultConn) {
-      toolbarItems.add(Obx(() {
-        final ativo = widget.ffi.aiAgentModel.panelVisible.isTrue;
-        final t = H3Tokens.of(context);
-        return _IconMenuButton(
-          icon: SizedBox(
-              width: _ToolbarTheme.buttonSize,
-              height: _ToolbarTheme.buttonSize,
-              child: Icon(Icons.smart_toy_outlined,
-                  color: ativo ? t.destaqueTinta : t.texto, size: 20)),
-          tooltip: 'AI assistant',
-          color: ativo
-              ? _ToolbarTheme.blueColor(context)
-              : _ToolbarTheme.inactiveColor(context),
-          hoverColor: ativo
-              ? _ToolbarTheme.hoverBlueColor(context)
-              : _ToolbarTheme.hoverInactiveColor(context),
-          onPressed: widget.ffi.aiAgentModel.togglePanel,
-        );
-      }));
-    }
     if (!isWeb) {
       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
     }
@@ -3303,9 +3349,56 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
     super.setState(fn);
   }
 
+  Widget _linha(BuildContext context) {
+    final t = H3Tokens.of(context);
+    return SubmenuButton(
+      menuStyle: (widget.menuStyle ?? _ToolbarTheme.defaultMenuStyle(context))
+          .copyWith(alignment: AlignmentDirectional.topEnd),
+      style: ButtonStyle(
+        minimumSize: const MaterialStatePropertyAll(Size.fromHeight(52)),
+        padding: const MaterialStatePropertyAll(EdgeInsets.zero),
+        shape: MaterialStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+      ),
+      leadingIcon: Container(
+        width: 36,
+        height: 36,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+            color: widget.color, borderRadius: BorderRadius.circular(8)),
+        child: FittedBox(
+            child: widget.icon ??
+                SvgPicture.asset(widget.svg!,
+                    colorFilter:
+                        const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                    width: _ToolbarTheme.buttonSize,
+                    height: _ToolbarTheme.buttonSize)),
+      ),
+      menuChildren: widget
+          .menuChildrenGetter(this)
+          .map((e) => _buildPointerTrackWidget(e, widget.ffi))
+          .toList(),
+      child: SizedBox(
+        width: 220,
+        child: Row(children: [
+          Expanded(
+            child: Text(translate(widget.tooltip),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: t.texto,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700)),
+          ),
+          Icon(Icons.chevron_right, color: t.apagado, size: 18),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     assert(widget.svg != null || widget.icon != null);
+    if (_MenuEmLinha.ativo(context)) return _linha(context);
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.svg!,
@@ -3357,6 +3450,17 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
           vertical: _ToolbarTheme.buttonVMargin)
     ]);
   }
+}
+
+/// Marca os menus que devem ser desenhados como linhas do menu lateral.
+class _MenuEmLinha extends InheritedWidget {
+  const _MenuEmLinha({required Widget child}) : super(child: child);
+
+  static bool ativo(BuildContext context) =>
+      context.getElementForInheritedWidgetOfExactType<_MenuEmLinha>() != null;
+
+  @override
+  bool updateShouldNotify(_MenuEmLinha old) => false;
 }
 
 class _SubmenuButton extends StatelessWidget {

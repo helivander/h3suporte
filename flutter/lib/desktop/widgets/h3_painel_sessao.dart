@@ -1,16 +1,18 @@
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../common.dart';
 import '../../common/shared_state.dart';
+import '../../common/widgets/dialog.dart';
 import '../../common/widgets/h3_estilo.dart';
 import '../../common/widgets/toolbar.dart';
 import '../../consts.dart';
-import '../../models/chat_model.dart';
 import '../../models/h3_comandos_rapidos.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
+import '../../models/state_model.dart';
 
 /// Anunciado pelo agente que sabe travar teclado e mouse separadamente.
 const kH3TravaSeparada = 'h3_input_lock';
@@ -20,7 +22,11 @@ const kH3TravaSeparada = 'h3_input_lock';
 class H3PainelSessao extends StatelessWidget {
   final String id;
   final FFI ffi;
-  const H3PainelSessao({Key? key, required this.id, required this.ffi})
+
+  /// Menus da sessão (exibição, teclado, comandos…) fornecidos pela barra.
+  final List<Widget> Function() ajustes;
+  const H3PainelSessao(
+      {Key? key, required this.id, required this.ffi, required this.ajustes})
       : super(key: key);
 
   @override
@@ -60,11 +66,6 @@ class H3PainelSessao extends StatelessWidget {
     bloco(Icons.refresh, 'Atualizar', controles[kShortcutActionRefresh]);
     bloco(
         Icons.photo_camera, 'Captura', controles[kShortcutActionScreenshot]);
-    bloco(Icons.chat_bubble, 'Mensagem', () {
-      ffi.chatModel
-          .changeCurrentKey(MessageKey(ffi.id, ChatModel.clientModeID));
-      ffi.chatModel.toggleChatOverlay();
-    });
     if (podeControlar &&
         (pi.platform == kPeerPlatformWindows ||
             pi.platform == kPeerPlatformMacOS)) {
@@ -78,7 +79,8 @@ class H3PainelSessao extends StatelessWidget {
     }
     bloco(Icons.content_paste_go, 'Digitar cópia',
         controles[kShortcutActionSendClipboardKeystrokes]);
-    if (m.permissions['recording'] != false || ffi.recordingModel.start) {
+    if (bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
+        (m.permissions['recording'] != false || ffi.recordingModel.start)) {
       blocos.add(ChangeNotifierProvider.value(
         value: ffi.recordingModel,
         child: Consumer<RecordingModel>(
@@ -90,6 +92,29 @@ class H3PainelSessao extends StatelessWidget {
     bloco(Icons.restart_alt, 'Reiniciar PC',
         controles[kShortcutActionRestartRemote]);
 
+    final telaCheia = stateGlobal.fullscreen.isTrue;
+    bloco(
+        telaCheia ? Icons.fullscreen_exit : Icons.fullscreen,
+        telaCheia ? 'Sair da tela cheia' : 'Tela cheia',
+        () => stateGlobal.setFullscreen(!telaCheia));
+    if (telaCheia && !isMacOS && !isWebDesktop) {
+      bloco(
+          Icons.minimize,
+          'Minimizar',
+          () => WindowController.fromWindowId(stateGlobal.windowId).minimize());
+    }
+    if (m.isPeerAndroid) {
+      bloco(
+          Icons.phone_android,
+          'Ações do celular',
+          () => ffi.dialogManager.setMobileActionsOverlayVisible(
+              !ffi.dialogManager.mobileActionsOverlayVisible.value));
+    }
+    if (kH3IaBuild && !isWeb) {
+      bloco(Icons.smart_toy_outlined, 'Assistente IA',
+          ffi.aiAgentModel.togglePanel);
+    }
+
     final privacidade =
         toolbarPrivacyMode(PrivacyModeState.find(id), context, id, ffi);
     final travas = _travas(t);
@@ -97,7 +122,7 @@ class H3PainelSessao extends StatelessWidget {
     return Material(
       color: t.painel,
       elevation: 12,
-      shape: Border(left: BorderSide(color: t.linha)),
+      shape: Border(right: BorderSide(color: t.linha)),
       child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
@@ -145,6 +170,8 @@ class H3PainelSessao extends StatelessWidget {
               );
             }),
             ...travas,
+            _titulo(t, 'Ajustes'),
+            ...ajustes(),
             _titulo(t, 'Arquivos'),
             _item(
                 t,
@@ -163,6 +190,11 @@ class H3PainelSessao extends StatelessWidget {
                 'Reconecta a sessão de tela',
                 () => ffi.ffiModel
                     .reconnect(ffi.dialogManager, ffi.sessionId, false)),
+            _item(t, Icons.close_rounded, 'Encerrar sessão',
+                'Desconecta desta máquina', () async {
+              if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) return;
+              closeConnection(id: id);
+            }, cor: t.perigo),
           ]),
         ),
       ]),
@@ -300,7 +332,8 @@ class H3PainelSessao extends StatelessWidget {
       );
 
   Widget _item(H3Tokens t, IconData icone, String titulo, String detalhe,
-          VoidCallback acao) =>
+          VoidCallback acao,
+          {Color? cor}) =>
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: Container(
@@ -310,7 +343,7 @@ class H3PainelSessao extends StatelessWidget {
               color: t.painel2,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: t.linha)),
-          child: Icon(icone, color: t.destaque, size: 18),
+          child: Icon(icone, color: cor ?? t.destaque, size: 18),
         ),
         title: Text(titulo,
             style: TextStyle(

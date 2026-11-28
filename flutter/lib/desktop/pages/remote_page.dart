@@ -22,7 +22,6 @@ import '../../models/shortcut_model.dart';
 import '../../common/shared_state.dart';
 import '../../utils/image.dart';
 import '../widgets/remote_toolbar.dart';
-import '../widgets/h3_painel_sessao.dart';
 import '../widgets/kb_layout_type_chooser.dart';
 import '../widgets/tabbar_widget.dart';
 import 'macos_full_screen_focus_recovery.dart';
@@ -736,11 +735,9 @@ class _RemotePageState extends State<RemotePage>
     final t = H3Tokens.of(context);
     bodyWidget(bool imageReady) {
       return LayoutBuilder(builder: (context, constraints) {
-        final larguraPainel = (constraints.maxWidth * 0.26).clamp(280.0, 380.0);
         return Stack(
           children: [
-            Obx(() => Positioned.fill(
-                  right: _ffi.h3PainelAberto.isTrue ? larguraPainel : 0,
+            Positioned.fill(
                   child: Stack(
                     children: [
                       AnimatedContainer(
@@ -822,13 +819,7 @@ class _RemotePageState extends State<RemotePage>
                   ),
                     ],
                   ),
-                )),
-            Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                width: larguraPainel,
-                child: H3PainelSessao(id: widget.id, ffi: _ffi)),
+                ),
           ],
         );
       });
