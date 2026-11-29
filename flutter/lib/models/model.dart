@@ -886,6 +886,9 @@ class FfiModel with ChangeNotifier {
         type, title, text, dialogManager, sessionId, peerId, sessions);
   }
 
+  /// H3 Suporte: respostas da tela Gerenciar (programas e certificados).
+  void Function(String acao, String texto)? aoGerenciar;
+
   /// Handle the message box event based on [evt] and [id].
   handleMsgBox(Map<String, dynamic> evt, SessionID sessionId, String peerId) {
     if (parent.target == null) return;
@@ -916,7 +919,19 @@ class FfiModel with ChangeNotifier {
       parent.target?.inputModel.setRelativeMouseMode(false);
     }
 
-    if (type == 're-input-password') {
+    // Sessão sem tela (Gerenciar): os diálogos padrão fechariam a aba da janela principal.
+    final gerenciar = aoGerenciar;
+    if (gerenciar != null) {
+      if (type == 'h3-gerenciar') {
+        gerenciar(title, text);
+      } else if (title == 'Connection Error' ||
+          '$type'.contains('error') ||
+          '$type'.contains('input-')) {
+        gerenciar(
+            'conexao',
+            jsonEncode({'erro': '${translate('$title')}: ${translate('$text')}'}));
+      }
+    } else if (type == 're-input-password') {
       wrongPasswordDialog(sessionId, dialogManager, type, title, text);
     } else if (type == 'input-2fa') {
       enter2FaDialog(sessionId, dialogManager);

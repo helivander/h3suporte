@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/h3_estilo.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
+import 'package:flutter_hbb/desktop/pages/h3_gerenciar.dart';
 import 'package:flutter_hbb/desktop/pages/h3_home_layout.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -304,6 +305,17 @@ class _H3MeusDispositivosPageState extends State<H3MeusDispositivosPage> {
       showToast(e.mensagem, timeout: const Duration(seconds: 5));
     } catch (e) {
       showToast('Não foi possível conectar: $e');
+    }
+  }
+
+  Future<void> _gerenciar(H3Dispositivo d) async {
+    try {
+      final senha = await H3Dispositivos.senha(d.id);
+      if (!mounted) return;
+      await abrirGerenciarH3(
+          context, d.id, d.nome.isEmpty ? d.idFormatado : d.nome, senha);
+    } on H3Erro catch (e) {
+      showToast(e.mensagem, timeout: const Duration(seconds: 5));
     }
   }
 
@@ -661,6 +673,10 @@ class _H3MeusDispositivosPageState extends State<H3MeusDispositivosPage> {
           const SizedBox(width: 8),
           quadro(Icons.folder_outlined, 'Transferir arquivos',
               () => _conectar(d, arquivos: true)),
+          if (d.so.toLowerCase().contains('windows')) ...[
+            const SizedBox(width: 8),
+            quadro(Icons.apps, 'Programas e certificados', () => _gerenciar(d)),
+          ],
           const SizedBox(width: 8),
           quadro(Icons.delete_outline, 'Remover da conta', () => _remover(d)),
         ]),

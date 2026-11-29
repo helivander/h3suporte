@@ -2395,6 +2395,45 @@ impl Connection {
         }
     }
 
+    /// Programas e certificados: só por conexão de arquivos com controle liberado, na máquina com o serviço.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    async fn h3_gerenciar(&mut self, a: H3Action) {
+        use crate::h3_gerenciar;
+        #[cfg(windows)]
+        let disponivel = crate::platform::is_installed() && crate::platform::is_root();
+        #[cfg(not(windows))]
+        let disponivel = false;
+        let conexao = self.inner.id;
+        let erro = if !disponivel {
+            Some("Disponível só em computadores Windows com o H3 Suporte instalado.".to_owned())
+        } else if !(self.file_transfer.is_some()
+            && self.peer_keyboard_enabled()
+            && self.file)
+        {
+            Some("O acesso não tem permissão de controle e de arquivos.".to_owned())
+        } else if a.name == "g-arquivo" {
+            match h3_gerenciar::receber(conexao, &a.arg, &a.data) {
+                Ok(()) => return,
+                Err(e) => Some(e),
+            }
+        } else {
+            None
+        };
+        if let Some(erro) = erro {
+            return self.send(h3_gerenciar::resultado(&a.name, Err(erro))).await;
+        }
+        if !matches!(a.name.as_str(), "g-programas" | "g-certificados") {
+            let info = h3_gerenciar::auditoria(&a.name, &a.arg);
+            log::info!("h3_gerenciar #{conexao}: {info}");
+            self.post_file_audit(FileAuditType::RemoteReceive, "", Vec::new(), info);
+        }
+        let mut saida = self.inner.clone();
+        tokio::task::spawn_blocking(move || {
+            let r = h3_gerenciar::executar(conexao, &a.name, &a.arg);
+            saida.send(Arc::new(h3_gerenciar::resultado(&a.name, r)));
+        });
+    }
+
     /// Ações do menu lateral do técnico; exigem controle remoto com teclado e mouse liberados.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     async fn h3_acao(&mut self, nome: String) {
@@ -4222,6 +4261,12 @@ impl Connection {
                             .await;
                     }
                     #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                    Some(misc::Union::H3Action(a))
+                        if a.name.starts_with(crate::h3_gerenciar::PREFIXO) =>
+                    {
+                        self.h3_gerenciar(a).await
+                    }
+                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
                     Some(misc::Union::H3Action(a)) => self.h3_acao(a.name).await,
                     // Only to a connection the cursor service would send the shape to.
                     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -5489,6 +5534,7 @@ impl Connection {
         // But it's not necessary now and we have to consider two audio services(client, server).
         crate::audio_service::set_voice_call_input_device(None, true);
         log::info!("#{} Connection closed: {}", self.inner.id(), reason);
+        crate::h3_gerenciar::limpar(self.inner.id());
         if lock
             && self.lock_after_session_end
             && self.keyboard

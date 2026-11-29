@@ -396,6 +396,11 @@ impl<T: InvokeUiSession> Session<T> {
             crate::h3_acoes::enviar_copia(self.clone());
             return;
         }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        if let Some(json) = name.strip_prefix("h3-gerenciar:") {
+            crate::h3_gerenciar::enviar(self.clone(), json.to_owned());
+            return;
+        }
         let msg = self.lc.write().unwrap().toggle_option(name.clone());
         #[cfg(all(target_os = "windows", not(feature = "flutter")))]
         if name == keys::OPTION_ENABLE_FILE_COPY_PASTE {

@@ -57,7 +57,10 @@ pub fn responder<T: crate::ui_session_interface::InvokeUiSession>(
 ) {
     use crate::client::Interface;
     let avisar = |tipo: &str, texto: &str| sessao.msgbox(tipo, "H3 Suporte", texto, "");
-    if !r.error.is_empty() {
+    if r.name.starts_with(crate::h3_gerenciar::PREFIXO) {
+        let texto = serde_json::json!({ "erro": r.error, "valor": r.value }).to_string();
+        sessao.msgbox("h3-gerenciar", &r.name, &texto, "");
+    } else if !r.error.is_empty() {
         avisar("custom-nook-nocancel-hasclose-error", &r.error);
     } else if r.name == CONVITE {
         let convite = format!(
