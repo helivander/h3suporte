@@ -190,7 +190,10 @@ pub fn core_main() -> Option<CoreMainAction> {
             && args.is_empty()
             && (is_quick_support_exe(&arg_exe)
                 || config::LocalConfig::get_option("pre-elevate-service") == "Y"
-                || (!click_setup && crate::platform::is_elevated(None).unwrap_or(false)));
+                || (!click_setup && crate::platform::is_elevated(None).unwrap_or(false))
+                // H3: o cliente pede administrador ao abrir, para o técnico poder usar o Gerenciador de
+                // Tarefas e as janelas elevadas sem depender da pessoa atendida.
+                || config::is_incoming_only());
         crate::portable_service::client::set_quick_support(_is_quick_support);
     }
     let mut log_name = "".to_owned();
