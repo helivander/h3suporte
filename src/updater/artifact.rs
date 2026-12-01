@@ -67,6 +67,10 @@ pub(crate) fn current_update_format(update_msi: bool) -> &'static str {
     }
     #[cfg(target_os = "macos")]
     {
+        // H3: sem isto o cliente viraria o agente completo ao se atualizar.
+        if option_env!("CONN_TYPE") == Some("incoming") {
+            return "cliente-dmg";
+        }
         "dmg"
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]

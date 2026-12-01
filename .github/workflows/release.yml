@@ -123,7 +123,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir artifacts
-          for f in x86_64.exe x86_64-cliente.exe x86_64.msi aarch64.exe aarch64.msi x86-sciter.exe aarch64.dmg x86_64.dmg; do
+          for f in x86_64.exe x86_64-cliente.exe x86_64.msi aarch64.exe aarch64.msi x86-sciter.exe aarch64.dmg x86_64.dmg aarch64-cliente.dmg x86_64-cliente.dmg; do
             gh release download "$TAG" -R "$REPO" -p "h3suporte-${VERSION}-${f}" -D artifacts
           done
           ls -l artifacts
@@ -144,6 +144,8 @@ jobs:
             --artifact windows x86 exe "$a-x86-sciter.exe" \
             --artifact macos aarch64 dmg "$a-aarch64.dmg" \
             --artifact macos x86_64 dmg "$a-x86_64.dmg" \
+            --artifact macos aarch64 cliente-dmg "$a-aarch64-cliente.dmg" \
+            --artifact macos x86_64 cliente-dmg "$a-x86_64-cliente.dmg" \
             --version "$VERSION" --release-id "$TAG" \
             --package-id rustdesk \
             --release-base-url "https://github.com/${REPO}/releases/download" \
@@ -156,6 +158,7 @@ jobs:
             --artifact "$a-aarch64.exe" --artifact "$a-aarch64.msi" \
             --artifact "$a-x86-sciter.exe" \
             --artifact "$a-aarch64.dmg" --artifact "$a-x86_64.dmg" \
+            --artifact "$a-aarch64-cliente.dmg" --artifact "$a-x86_64-cliente.dmg" \
             --version "$VERSION" --release-id "$TAG" \
             --package-id rustdesk \
             --release-base-url "https://github.com/${REPO}/releases/download"
@@ -201,7 +204,7 @@ jobs:
           ASSINADO: ${{ needs.assinar-atualizacao.result }}
         run: |
           set -euo pipefail
-          printf 'H3 Suporte — versão %s\n\nBuild automático de %s.\n\nInstaladores para Windows (incluindo o cliente incoming-only), macOS, Linux, Android e Web anexados abaixo.\n' "$TAG" "$DATE" > notes.md
+          printf 'H3 Suporte — versão %s\n\nBuild automático de %s.\n\nInstaladores para Windows, macOS e Linux (agente e cliente, que só recebe acesso), Android e Web anexados abaixo.\n' "$TAG" "$DATE" > notes.md
           if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
             if [ "$LANCAMENTO" = "true" ] && [ "$ASSINADO" = "success" ]; then
               # Estável e "latest": é o que o servidor-api oferece ao atualizador dos apps instalados.

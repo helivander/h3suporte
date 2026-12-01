@@ -32,7 +32,18 @@ test("lista só os instaladores públicos da última versão, sem o -ia", async 
   assert.equal(dados.arquivos[0].url, "https://dl/h3suporte-1.5.4-x86_64.exe");
 });
 
-test("vale o pré-lançamento mais recente com instaladores, sem exigir a lista assinada", async () => {
+test("lançamento em montagem (pré-lançamento) não substitui a versão estável", async () => {
+  const dados = await criarDownloads({
+    repo: "h3/app",
+    buscar: github([
+      { tag_name: "v1.5.5", prerelease: true, assets: [asset("h3suporte-1.5.5-x86_64.deb")] },
+      { tag_name: "v1.5.4", prerelease: false, assets },
+    ]),
+  })();
+  assert.equal(dados.versao, "1.5.4");
+});
+
+test("sem versão estável, vale o pré-lançamento mais recente com instaladores, sem exigir a lista assinada", async () => {
   const dados = await criarDownloads({
     repo: "h3/app",
     buscar: github([

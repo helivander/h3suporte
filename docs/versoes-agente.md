@@ -15,7 +15,12 @@ O H3 Suporte tem **duas versões do app de acesso (Windows e macOS)**. A diferen
 
 No macOS o app e o `.dmg`/`.pkg` da versão com IA saem pelo mesmo caminho de assinatura e notarização da versão padrão.
 
-A versão **-cliente** (só recebe conexão) continua como está e nunca tem IA.
+A versão **-cliente** (só recebe conexão) nunca tem IA. Sai para Windows x64, macOS (Intel e Apple Silicon) e Linux
+(x86_64 e ARM64), com `-cliente` antes da extensão (`-x86_64-cliente.exe`, `-aarch64-cliente.dmg`,
+`-macos-intel-cliente.pkg`, `-x86_64-cliente.deb`). Cada uma é uma entrada da matriz do `flutter-build.yml` com
+`name-suffix: "-cliente"` e `conn-type: "incoming"`, que vira `CONN_TYPE` na compilação. Agente e cliente usam o mesmo
+nome de app e de pacote: instalar um substitui o outro. Android e Windows ARM64 só têm o agente. As de macOS e Linux
+passam a existir no primeiro lançamento depois da 1.5.7.
 
 ## Como a separação é feita
 

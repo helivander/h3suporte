@@ -1,7 +1,7 @@
 // Instaladores da última versão publicada, para a Central montar os links de download sem ficar velha.
-// Diferente do atualizador (versao.js), que exige release estável com a lista assinada, aqui vale o release mais recente
-// que não seja rascunho e tenha instaladores (os releases do CI saem como pré-lançamento, ex.: v1.5.3-13). O build com IA
-// (-ia) nunca é listado: ele é só para o administrador e não vai para o release público.
+// Vale o release estável mais recente com instaladores (a versão em vigência); só sem nenhum estável vale o
+// pré-lançamento. Diferente do atualizador (versao.js), não exige a lista assinada. O build com IA (-ia) nunca é
+// listado: ele é só para o administrador e não vai para o release público.
 const SUCESSO_MS = 10 * 60_000;
 const FALHA_MS = 60_000;
 const TAG_VERSAO = /^v\d+\.\d+\.\d+(-\d+)?$/;
@@ -26,9 +26,11 @@ export function criarDownloads({ repo, token = "", buscar = fetch, relogio = Dat
       (release.assets ?? []).filter((a) => INSTALADOR.test(a.name) && !COM_IA.test(a.name) && a.browser_download_url);
     // A API lista do mais novo para o mais antigo.
     const lista = await resp.json();
-    const release = (Array.isArray(lista) ? lista : []).find(
+    const prontos = (Array.isArray(lista) ? lista : []).filter(
       (r) => !r.draft && TAG_VERSAO.test(r.tag_name ?? "") && instaladores(r).length > 0,
     );
+    // Enquanto o CI monta um lançamento ele fica como pré-lançamento, ainda sem todos os instaladores.
+    const release = prontos.find((r) => !r.prerelease) ?? prontos[0];
     if (!release) return null;
     const arquivos = instaladores(release).map((a) => ({
       nome: a.name,

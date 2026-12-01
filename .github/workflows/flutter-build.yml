@@ -981,7 +981,7 @@ jobs:
 
 
   build-for-macOS:
-    name: ${{ matrix.job.target }}
+    name: ${{ matrix.job.target }}${{ matrix.job.name-suffix }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
     strategy:
@@ -1004,6 +1004,27 @@ jobs:
               extra-cargo-features: ",screencapturekit",
               arch: aarch64,
               vcpkg-triplet: arm64-osx,
+            }
+          # H3 Suporte: cliente (só recebe acesso), como o do Windows.
+          - {
+              target: x86_64-apple-darwin,
+              os: macos-26-intel,
+              extra-build-args: "",
+              extra-cargo-features: "",
+              arch: x86_64,
+              vcpkg-triplet: x64-osx,
+              conn-type: "incoming",
+              name-suffix: "-cliente",
+            }
+          - {
+              target: aarch64-apple-darwin,
+              os: macos-26,
+              extra-build-args: "--screencapturekit",
+              extra-cargo-features: ",screencapturekit",
+              arch: aarch64,
+              vcpkg-triplet: arm64-osx,
+              conn-type: "incoming",
+              name-suffix: "-cliente",
             }
           # H3 Suporte: builds COM o assistente de IA, só para administrador do sistema (docs/versoes-agente.md).
           # Ficam só como artefato do workflow: nunca entram no release público nem na lista de atualização.
@@ -1153,7 +1174,7 @@ jobs:
 
       - name: Run the Dart tests
         # x86_64 tests the Flutter 3.24.5 sources most platforms ship, arm64 the patched 3.44 ones.
-        if: ${{ !inputs.upload-artifact && matrix.job.ia != 'true' }}
+        if: ${{ !inputs.upload-artifact && !matrix.job.name-suffix }}
         working-directory: flutter
         run: flutter test --timeout 60s
 
@@ -1191,6 +1212,7 @@ jobs:
 
       - name: Build rustdesk
         env:
+          CONN_TYPE: ${{ matrix.job.conn-type }}
           H3_IA: ${{ matrix.job.ia }}
         run: |
           if [ "${{ matrix.job.target }}" = "aarch64-apple-darwin" ]; then
@@ -1204,7 +1226,7 @@ jobs:
           ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
 
       - name: Test verified updates
-        if: matrix.job.ia != 'true' && env.PUBLISH_UPDATE_METADATA == 'true'
+        if: ${{ !matrix.job.name-suffix && env.PUBLISH_UPDATE_METADATA == 'true' }}
         run: |
           python3 -m unittest res/update/test_macos_update_scripts.py
           cargo test --locked --release --lib platform::macos::update_tests --features "flutter,hwcodec,unix-file-copy-paste${{ matrix.job.extra-cargo-features }}"
@@ -1212,7 +1234,7 @@ jobs:
           cargo test --locked --release --lib update_metadata::tests --features "flutter,hwcodec,unix-file-copy-paste${{ matrix.job.extra-cargo-features }}"
 
       - name: Run the Rust tests
-        if: ${{ !inputs.upload-artifact && matrix.job.arch == 'aarch64' && matrix.job.ia != 'true' }}
+        if: ${{ !inputs.upload-artifact && matrix.job.arch == 'aarch64' && !matrix.job.name-suffix }}
         run: |
           # The build's own features, so the tests see the code that ships. MACOSX_DEPLOYMENT_TARGET
           # comes from the build step's export.
@@ -1227,14 +1249,14 @@ jobs:
           CREATE_DMG="$(command -v create-dmg)"
           CREATE_DMG="$(readlink -f "$CREATE_DMG")"
           sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
-          create-dmg --volicon flutter/macos/Runner/AppIcon.icns --icon "H3Suporte.app" 200 190 --hide-extension "H3Suporte.app" --window-size 800 400 --app-drop-link 600 185 ${{ env.PKG_NAME }}-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg ./flutter/build/macos/Build/Products/Release/H3Suporte.app
+          create-dmg --volicon flutter/macos/Runner/AppIcon.icns --icon "H3Suporte.app" 200 190 --hide-extension "H3Suporte.app" --window-size 800 400 --app-drop-link 600 185 ${{ env.PKG_NAME }}-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.dmg ./flutter/build/macos/Build/Products/Release/H3Suporte.app
 
       - name: Upload unsigned macOS app
         if: matrix.job.ia != 'true' && env.UPLOAD_ARTIFACT == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: rustdesk-unsigned-macos-${{ matrix.job.arch }}
-          path: ${{ env.PKG_NAME }}-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg # can not upload the directory directly or tar.gz, which destroy the link structure, causing the codesign failed
+          name: rustdesk-unsigned-macos-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}
+          path: ${{ env.PKG_NAME }}-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.dmg # can not upload the directory directly or tar.gz, which destroy the link structure, causing the codesign failed
 
       - name: Codesign app and create signed dmg
         if: env.MACOS_P12_BASE64 != null && env.UPLOAD_ARTIFACT == 'true'
@@ -1286,8 +1308,8 @@ jobs:
         if: matrix.job.ia != 'true' && env.UPLOAD_ARTIFACT == 'true' && env.PUBLISH_UPDATE_METADATA == 'true' && env.MACOS_P12_BASE64 != null
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: macos-${{ matrix.job.arch }}-dmg
-          path: ./${{ env.PKG_NAME }}-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg
+          name: macos-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}-dmg
+          path: ./${{ env.PKG_NAME }}-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.dmg
           if-no-files-found: error
 
       # H3: instalador .pkg (instala em /Applications); BundleIsRelocatable=false para não cair em cima de outro
@@ -1341,7 +1363,7 @@ jobs:
           prerelease: true
           tag_name: ${{ env.TAG_NAME }}
           files: |
-            ${{ env.PKG_NAME }}*-${{ matrix.job.arch }}.dmg
+            ${{ env.PKG_NAME }}*-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.dmg
             ${{ env.PKG_NAME }}-*-macos-*.pkg
 
   publish-signed-update-metadata:
@@ -2060,7 +2082,7 @@ jobs:
 
   build-rustdesk-linux:
     needs: [generate-bridge]
-    name: build rustdesk linux ${{ matrix.job.target }}
+    name: build rustdesk linux ${{ matrix.job.target }}${{ matrix.job.name-suffix }}
     runs-on: ${{ matrix.job.on }}
     strategy:
       fail-fast: false
@@ -2082,6 +2104,27 @@ jobs:
               on: ubuntu-22.04-arm,
               deb_arch: arm64,
               vcpkg-triplet: arm64-linux,
+            }
+          # H3 Suporte: cliente (só recebe acesso), como o do Windows.
+          - {
+              arch: x86_64,
+              target: x86_64-unknown-linux-gnu,
+              distro: ubuntu18.04,
+              on: ubuntu-22.04,
+              deb_arch: amd64,
+              vcpkg-triplet: x64-linux,
+              conn-type: "incoming",
+              name-suffix: "-cliente",
+            }
+          - {
+              arch: aarch64,
+              target: aarch64-unknown-linux-gnu,
+              distro: ubuntu18.04,
+              on: ubuntu-22.04-arm,
+              deb_arch: arm64,
+              vcpkg-triplet: arm64-linux,
+              conn-type: "incoming",
+              name-suffix: "-cliente",
             }
     steps:
       - name: Export GitHub Actions cache environment variables
@@ -2261,6 +2304,8 @@ jobs:
             # start build
             pushd /workspace
             export VCPKG_ROOT=/opt/artifacts/vcpkg
+            # H3 Suporte: vazio no agente; "incoming" no cliente (só recebe acesso).
+            export CONN_TYPE="${{ matrix.job.conn-type }}"
             if [[ "${{ matrix.job.arch }}" == "aarch64" ]]; then
               export JOBS="--jobs 3"
             else
@@ -2331,7 +2376,7 @@ jobs:
               popd
             fi
             for name in rustdesk*??.deb; do
-              mv "$name" "${name%%.deb}-${{ matrix.job.arch }}.deb"
+              mv "$name" "${name%%.deb}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.deb"
             done
 
             # rpm package
@@ -2345,7 +2390,7 @@ jobs:
             HBB=`pwd` rpmbuild ./res/rpm-flutter.spec -bb
             pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
             for name in rustdesk*??.rpm; do
-                mv "$name" /workspace/"${name%%.rpm}.rpm"
+                mv "$name" /workspace/"${name%%.rpm}${{ matrix.job.name-suffix }}.rpm"
             done
 
             # rpm suse package
@@ -2359,7 +2404,7 @@ jobs:
             HBB=`pwd` rpmbuild ./res/rpm-flutter-suse.spec -bb
             pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
             for name in rustdesk*??.rpm; do
-                mv "$name" /workspace/"${name%%.rpm}-suse.rpm"
+                mv "$name" /workspace/"${name%%.rpm}-suse${{ matrix.job.name-suffix }}.rpm"
             done
 
       - name: Publish debian/rpm package
@@ -2376,14 +2421,14 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: env.UPLOAD_ARTIFACT == 'true'
         with:
-          name: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
-          path: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.deb
+          name: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.deb
+          path: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.deb
 
       # only x86_64 for arch since we can not find newest arm64 docker image to build
       # old arch image does not make sense for arch since it is "arch" which always update to date
       # and failed to makepkg arm64 on x86_64
       - name: Patch archlinux PKGBUILD
-        if: matrix.job.arch == 'x86_64' && env.UPLOAD_ARTIFACT == 'true'
+        if: ${{ matrix.job.arch == 'x86_64' && !matrix.job.name-suffix && env.UPLOAD_ARTIFACT == 'true' }}
         run: |
           sed -i "s/x86_64/${{ matrix.job.arch }}/g" res/PKGBUILD
           if [[ "${{ matrix.job.arch }}" == "aarch64" ]]; then
@@ -2391,7 +2436,7 @@ jobs:
           fi
 
       - name: Build archlinux package
-        if: matrix.job.arch == 'x86_64' && env.UPLOAD_ARTIFACT == 'true'
+        if: ${{ matrix.job.arch == 'x86_64' && !matrix.job.name-suffix && env.UPLOAD_ARTIFACT == 'true' }}
         uses: rustdesk-org/arch-makepkg-action@04200739ed1d0bf6f2188b6736b26a767c57a7f9 # no release tag; commit 2026-05-26
         with:
           packages:

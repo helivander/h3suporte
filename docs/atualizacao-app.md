@@ -35,6 +35,9 @@ App ──► baixa rustdesk-update.json e .sig do release, confere a assinatura
   Instalar o `.pkg` à mão por cima reinicia o serviço e o agente (`res/mac-pkg-scripts/postinstall`): um acesso em
   andamento cai e volta. A janela que já estava aberta só troca depois de ⌘Q, e o agente da tela de login ou de outra
   sessão de usuário só no próximo login.
+- **Mac, cliente:** usa o formato `cliente-dmg` da lista assinada, para não virar o agente ao atualizar. Instalado em
+  Aplicativos, a própria janela inicia a atualização quando não há acesso em andamento (o macOS pode pedir a senha de
+  administrador); rodando de dentro do `.dmg`, só mostra o aviso.
 - **Linux e Android:** o aviso abre a página do release para baixar.
 - **Builds de teste** (`v1.5.3-1`, `v1.5.3-2`…) são pré-release e nunca são oferecidos aos clientes.
 
