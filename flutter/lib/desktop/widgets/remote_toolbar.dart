@@ -1347,9 +1347,6 @@ class _MonitorMenu extends StatelessWidget {
         width: width.value,
         color: _ToolbarTheme.blueColor(context),
         hoverColor: _ToolbarTheme.hoverBlueColor(context),
-        menuStyle: MenuStyle(
-            padding:
-                MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 6))),
         menuChildrenGetter: (_) => [buildMonitorSubmenuWidget(context)]);
   }
 
@@ -1358,13 +1355,134 @@ class _MonitorMenu extends StatelessWidget {
   }
 
   Widget buildMonitorSubmenuWidget(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(children: buildMonitorList(context, false)),
-        supportIndividualWindows ? Divider() : Offstage(),
-        supportIndividualWindows ? chooseDisplayBehavior() : Offstage(),
-      ],
+    final pi = ffi.ffiModel.pi;
+    final t = H3Tokens.of(context);
+    final combinado =
+        List.generate(pi.displays.length, (i) => '${i + 1}').join('/');
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Obx(() {
+            final atual = CurrentDisplayState.find(id).value;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (var i = 0; i < pi.displays.length; i++)
+                  _cardMonitor(
+                    context,
+                    t,
+                    indice: i,
+                    numero: '${i + 1}',
+                    rotulo: 'Tela ${i + 1}',
+                    selecionado: atual == i,
+                    pi: pi,
+                  ),
+                if (supportIndividualWindows && pi.displays.length > 1)
+                  _cardMonitor(
+                    context,
+                    t,
+                    indice: kAllDisplayValue,
+                    numero: combinado,
+                    rotulo: 'Todas',
+                    selecionado: atual == kAllDisplayValue,
+                    pi: pi,
+                  ),
+              ],
+            );
+          }),
+          if (supportIndividualWindows) ...[
+            const SizedBox(height: 8),
+            Divider(height: 1, color: t.linha),
+            const SizedBox(height: 4),
+            chooseDisplayBehavior(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cardMonitor(
+    BuildContext context,
+    H3Tokens t, {
+    required int indice,
+    required String numero,
+    required String rotulo,
+    required bool selecionado,
+    required PeerInfo pi,
+  }) {
+    final corBorda = selecionado ? t.destaque : t.linha2;
+    final corFundo = selecionado ? t.linha2 : t.painel2;
+    final corTexto = selecionado ? t.destaque : t.texto;
+    return Material(
+      color: corFundo,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: corBorda, width: selecionado ? 1.8 : 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          _menuDismissCallback(ffi);
+          onPressed(indice, pi, false);
+        },
+        child: SizedBox(
+          width: 82,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Moldura do monitor com o número dentro (1, 2 ou 1/2).
+                Container(
+                  width: 56,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: t.painel,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: corBorda, width: 1.5),
+                  ),
+                  child: Text(
+                    numero,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: corTexto,
+                      fontSize: numero.length > 3 ? 11 : 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Container(
+                  width: 22,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: corBorda,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  rotulo,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selecionado ? t.texto : t.apagado,
+                    fontSize: 11,
+                    fontWeight:
+                        selecionado ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
