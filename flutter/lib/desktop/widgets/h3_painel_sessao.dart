@@ -18,9 +18,40 @@ import 'h3_acoes_sessao.dart';
 /// Anunciado pelo agente que sabe travar teclado e mouse separadamente.
 const kH3TravaSeparada = 'h3_input_lock';
 
+/// Permite que menus da barra abram seu conteúdo como subpágina dentro do painel.
+class H3PainelSubpagina extends InheritedWidget {
+  final void Function(String titulo, List<Widget> Function(BuildContext) itens)
+      _abrir;
+  final VoidCallback _atualizar;
+
+  const H3PainelSubpagina({
+    Key? key,
+    required void Function(
+            String titulo, List<Widget> Function(BuildContext) itens)
+        abrir,
+    required VoidCallback atualizar,
+    required Widget child,
+  })  : _abrir = abrir,
+        _atualizar = atualizar,
+        super(key: key, child: child);
+
+  static H3PainelSubpagina? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<H3PainelSubpagina>();
+
+  static void abrir(BuildContext context, String titulo,
+          List<Widget> Function(BuildContext) itens) =>
+      maybeOf(context)?._abrir(titulo, itens);
+
+  static void atualizar(BuildContext context) =>
+      maybeOf(context)?._atualizar();
+
+  @override
+  bool updateShouldNotify(H3PainelSubpagina old) => false;
+}
+
 /// Menu lateral com as ações da sessão. Reaproveita `toolbarControls` para
 /// que as regras de permissão sejam as mesmas do menu da barra.
-class H3PainelSessao extends StatelessWidget {
+class H3PainelSessao extends StatefulWidget {
   final String id;
   final FFI ffi;
 
@@ -38,13 +69,50 @@ class H3PainelSessao extends StatelessWidget {
       : super(key: key);
 
   @override
+  State<H3PainelSessao> createState() => _H3PainelSessaoState();
+}
+
+class _H3PainelSessaoState extends State<H3PainelSessao> {
+  String? _subtitulo;
+  List<Widget> Function(BuildContext)? _construirSub;
+
+  String get id => widget.id;
+  FFI get ffi => widget.ffi;
+
+  void _abrirSub(String titulo, List<Widget> Function(BuildContext) itens) {
+    setState(() {
+      _subtitulo = titulo;
+      _construirSub = itens;
+    });
+  }
+
+  void _fecharSub() {
+    setState(() {
+      _subtitulo = null;
+      _construirSub = null;
+    });
+  }
+
+  void _atualizarSub() {
+    if (_subtitulo != null && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Obx(() => ffi.h3PainelAberto.value
         ? Consumer<FfiModel>(
             builder: (context, _, __) => Obx(() {
                   // Reconstrói quando o modo privacidade muda.
                   PrivacyModeState.find(id).value;
-                  return _painel(context);
+                  return H3PainelSubpagina(
+                    abrir: _abrirSub,
+                    atualizar: _atualizarSub,
+                    child: _painel(context),
+                  );
                 }))
         : const SizedBox.shrink());
   }
@@ -59,97 +127,129 @@ class H3PainelSessao extends StatelessWidget {
         if (c.actionId != null && c.onPressed != null)
           c.actionId!: c.onPressed!
     };
-    final blocos = <Widget>[];
-    void bloco(IconData icone, String rotulo, VoidCallback? acao,
+    final itensControle = <Widget>[];
+    void acao(IconData icone, String titulo, String detalhe, VoidCallback? fn,
         {bool ativo = false}) {
-      if (acao != null) blocos.add(_bloco(t, icone, rotulo, acao, ativo));
+      if (fn != null) {
+        itensControle.add(_item(t, icone, titulo, detalhe, fn, ativo: ativo));
+      }
     }
 
     void rodar(H3Comando c) =>
         executarComandoRapido(ffi.sessionId, c, pi.platform);
 
-    bloco(Icons.keyboard, 'Ctrl+Alt+Del',
+    acao(Icons.keyboard, 'Ctrl+Alt+Del', 'Envia combinação de segurança',
         controles[kShortcutActionSendCtrlAltDel]);
-    bloco(Icons.lock, 'Bloquear sessão', controles[kShortcutActionInsertLock]);
-    bloco(Icons.restart_alt, 'Reiniciar PC',
+    acao(Icons.lock, 'Bloquear sessão', 'Bloqueia a tela do usuário remoto',
+        controles[kShortcutActionInsertLock]);
+    acao(Icons.restart_alt, 'Reiniciar PC', 'Reinicia o computador remoto',
         controles[kShortcutActionRestartRemote]);
-    bloco(Icons.refresh, 'Atualizar', controles[kShortcutActionRefresh]);
-    bloco(
-        Icons.photo_camera, 'Captura', controles[kShortcutActionScreenshot]);
+    acao(Icons.refresh, 'Atualizar tela', 'Recarrega a imagem da sessão',
+        controles[kShortcutActionRefresh]);
+    acao(Icons.photo_camera, 'Capturar tela', 'Salva uma captura da tela',
+        controles[kShortcutActionScreenshot]);
     if (bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
         (m.permissions['recording'] != false || ffi.recordingModel.start)) {
-      blocos.add(ChangeNotifierProvider.value(
+      itensControle.add(ChangeNotifierProvider.value(
         value: ffi.recordingModel,
         child: Consumer<RecordingModel>(
-            builder: (_, r, __) => _bloco(t, Icons.videocam,
-                r.start ? 'Parar gravação' : 'Gravar sessão', r.toggle,
-                r.start)),
+            builder: (_, r, __) => _chave(
+                t,
+                Icons.videocam,
+                'Gravar sessão',
+                r.start ? 'Gravação em andamento' : 'Registra o atendimento em vídeo',
+                r.start,
+                (_) => r.toggle())),
       ));
     }
     final telaCheia = stateGlobal.fullscreen.isTrue;
-    bloco(
+    itensControle.add(_chave(
+        t,
         telaCheia ? Icons.fullscreen_exit : Icons.fullscreen,
-        telaCheia ? 'Sair da tela cheia' : 'Tela cheia',
-        () => stateGlobal.setFullscreen(!telaCheia));
+        'Tela cheia',
+        'Expande a janela da sessão',
+        telaCheia,
+        (v) => stateGlobal.setFullscreen(v)));
     if (telaCheia && !isMacOS && !isWebDesktop) {
-      bloco(
+      acao(
           Icons.minimize,
-          'Minimizar',
+          'Minimizar janela',
+          'Recolhe a janela da sessão',
           () => WindowController.fromWindowId(stateGlobal.windowId).minimize());
     }
     // Ações atendidas pelo agente só aparecem se a máquina já souber atendê-las.
     final agente = podeControlar && pi.platformAdditions[kH3Acoes] == true;
     final windows = pi.platform == kPeerPlatformWindows;
     if (agente && pi.platform != kPeerPlatformMacOS) {
-      blocos.add(Obx(() {
+      itensControle.add(Obx(() {
         final oculto = ffi.h3FundoOculto.value;
-        return _bloco(t, Icons.wallpaper, 'Plano de fundo', () {
-          pedirAcaoH3(ffi, oculto ? 'mostrar-fundo' : 'ocultar-fundo');
-          ffi.h3FundoOculto.value = !oculto;
-        }, oculto);
+        return _chave(
+            t,
+            Icons.wallpaper,
+            'Ocultar plano de fundo',
+            'Deixa o fundo neutro durante o suporte',
+            oculto, (v) {
+          pedirAcaoH3(ffi, v ? 'ocultar-fundo' : 'mostrar-fundo');
+          ffi.h3FundoOculto.value = v;
+        });
       }));
     }
-    bloco(Icons.notifications, 'Notificar', () => notificarH3(ffi));
+    acao(Icons.notifications, 'Notificar usuário',
+        'Envia um aviso no chat da máquina', () => notificarH3(ffi));
     if (podeControlar &&
         (pi.platform == kPeerPlatformWindows ||
             pi.platform == kPeerPlatformMacOS)) {
-      bloco(Icons.public, 'Abrir site', () => _abrirSite(rodar));
+      acao(Icons.public, 'Abrir site', 'Abre um endereço http(s) na máquina',
+          () => _abrirSite(rodar));
     }
     if (podeControlar) {
-      bloco(Icons.integration_instructions, 'Script', () => scriptH3(ffi));
+      acao(Icons.integration_instructions, 'Executar script',
+          'Digita comandos no terminal remoto', () => scriptH3(ffi));
     }
     if (podeControlar && pi.platform == kPeerPlatformWindows) {
-      bloco(Icons.monitor_heart, 'Tarefas',
+      acao(
+          Icons.monitor_heart,
+          'Gerenciador de Tarefas',
+          'Abre o Gerenciador de Tarefas',
           () => rodar(const H3Comando.executar('Tarefas', 'taskmgr')));
-      bloco(Icons.terminal, 'PowerShell',
+      acao(
+          Icons.terminal,
+          'PowerShell',
+          'Abre o terminal PowerShell',
           () => rodar(const H3Comando.executar('PowerShell', 'powershell')));
     }
     if (podeControlar && m.permissions['clipboard'] != false) {
-      bloco(
+      acao(
           Icons.content_paste,
           'Enviar cópia',
+          'Envia sua área de transferência',
           () => bind.sessionToggleOption(
               sessionId: ffi.sessionId, value: 'h3-enviar-copia'));
       if (agente) {
-        bloco(Icons.download, 'Trazer cópia',
+        acao(Icons.download, 'Trazer cópia',
+            'Copia o texto selecionado na máquina',
             () => pedirAcaoH3(ffi, 'trazer-copia'));
       }
     }
-    bloco(Icons.content_paste_go, 'Digitar cópia',
+    acao(Icons.content_paste_go, 'Digitar cópia',
+        'Digita o texto copiado como teclas',
         controles[kShortcutActionSendClipboardKeystrokes]);
     if (agente) {
-      bloco(Icons.group_add, 'Convidado', () => pedirAcaoH3(ffi, 'convite'));
+      acao(Icons.group_add, 'Convidar técnico',
+          'Gera convite para outra pessoa acessar',
+          () => pedirAcaoH3(ffi, 'convite'));
     }
     if (m.isPeerAndroid) {
-      bloco(
+      acao(
           Icons.phone_android,
           'Ações do celular',
+          'Botões de navegação e volume',
           () => ffi.dialogManager.setMobileActionsOverlayVisible(
               !ffi.dialogManager.mobileActionsOverlayVisible.value));
     }
     if (kH3IaBuild && !isWeb) {
-      bloco(Icons.smart_toy_outlined, 'Assistente IA',
-          ffi.aiAgentModel.togglePanel);
+      acao(Icons.smart_toy_outlined, 'Assistente IA',
+          'Abre o painel do assistente', ffi.aiAgentModel.togglePanel);
     }
 
     final privacidade =
@@ -162,10 +262,18 @@ class H3PainelSessao extends StatelessWidget {
       shape: Border(right: BorderSide(color: t.linha)),
       child: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
           child: Row(children: [
+            if (_subtitulo != null)
+              IconButton(
+                tooltip: translate('Back'),
+                icon: Icon(Icons.arrow_back, color: t.texto, size: 20),
+                onPressed: _fecharSub,
+              )
+            else
+              const SizedBox(width: 8),
             Expanded(
-              child: Text(pi.hostname,
+              child: Text(_subtitulo ?? pi.hostname,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       color: t.texto, fontWeight: FontWeight.w700)),
@@ -173,99 +281,97 @@ class H3PainelSessao extends StatelessWidget {
             IconButton(
               tooltip: translate('Close'),
               icon: Icon(Icons.close, color: t.apagado, size: 20),
-              onPressed: () => ffi.h3PainelAberto.value = false,
+              onPressed: () {
+                _fecharSub();
+                ffi.h3PainelAberto.value = false;
+              },
             ),
           ]),
         ),
         Divider(height: 1, color: t.linha),
         Expanded(
-          child: ListView(padding: const EdgeInsets.all(14), children: [
-            _titulo(t, 'Controle remoto'),
-            LayoutBuilder(builder: (context, c) {
-              final cols = c.maxWidth < 260 ? 2 : 3;
-              return GridView.count(
-                crossAxisCount: cols,
-                childAspectRatio: 1.15,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                children: blocos,
-              );
-            }),
-            const SizedBox(height: 6),
-            ...acoes(),
-            if (privacidade.isNotEmpty || travas.isNotEmpty) ...[
-              _titulo(t, 'Sessão'),
-              for (final p in privacidade)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: t.destaque,
-                  title: DefaultTextStyle.merge(
-                      style: TextStyle(color: t.texto, fontSize: 13),
-                      child: p.child),
-                  value: p.value,
-                  onChanged: p.onChanged,
-                ),
-              ...travas,
-            ],
-            _titulo(t, 'Ajustes'),
-            ...ajustes(),
-            _titulo(t, 'Arquivos'),
-            if (podeControlar && m.permissions['file'] != false)
-              _item(
-                  t,
-                  Icons.upload_file,
-                  'Enviar arquivo',
-                  'Vai para a Área de Trabalho · ou arraste e solte na tela',
-                  () => escolherEEnviarH3(context, id, ffi)),
-            _item(
-                t,
-                Icons.folder_open,
-                'Arquivos da máquina',
-                'Enviar, baixar e organizar arquivos da máquina',
-                () => connect(context, id,
-                    isFileTransfer: true,
-                    connToken:
-                        bind.sessionGetConnToken(sessionId: ffi.sessionId))),
-            _titulo(t, 'Conexão'),
-            _item(
-                t,
-                Icons.sync,
-                'Reiniciar conexão',
-                'Reconecta a sessão de tela',
-                () => ffi.ffiModel
-                    .reconnect(ffi.dialogManager, ffi.sessionId, false)),
-            if (agente && windows && m.permissions['restart'] != false) ...[
-              _item(
-                  t,
-                  Icons.restart_alt,
-                  'Reiniciar agente',
-                  'Reinicia o serviço do agente de tela',
-                  () => confirmarAcaoH3(
-                      ffi,
-                      'reiniciar-servico',
+          child: IndexedStack(
+            index: _subtitulo != null && _construirSub != null ? 1 : 0,
+            children: [
+              ListView(padding: const EdgeInsets.all(14), children: [
+                _titulo(t, 'Controle remoto'),
+                ...itensControle,
+                ...widget.acoes(),
+                if (privacidade.isNotEmpty || travas.isNotEmpty) ...[
+                  _titulo(t, 'Sessão'),
+                  for (final p in privacidade)
+                    _chaveWidget(
+                        t, Icons.visibility_off, p.child, p.value, p.onChanged),
+                  ...travas,
+                ],
+                _titulo(t, 'Ajustes'),
+                ...widget.ajustes(),
+                _titulo(t, 'Arquivos'),
+                if (podeControlar && m.permissions['file'] != false)
+                  _item(
+                      t,
+                      Icons.upload_file,
+                      'Enviar arquivo',
+                      'Vai para a Área de Trabalho · ou arraste e solte na tela',
+                      () => escolherEEnviarH3(context, id, ffi)),
+                _item(
+                    t,
+                    Icons.folder_open,
+                    'Arquivos da máquina',
+                    'Enviar, baixar e organizar arquivos da máquina',
+                    () => connect(context, id,
+                        isFileTransfer: true,
+                        connToken:
+                            bind.sessionGetConnToken(sessionId: ffi.sessionId))),
+                _titulo(t, 'Conexão'),
+                _item(
+                    t,
+                    Icons.sync,
+                    'Reiniciar conexão',
+                    'Reconecta a sessão de tela',
+                    () => ffi.ffiModel
+                        .reconnect(ffi.dialogManager, ffi.sessionId, false)),
+                if (agente && windows && m.permissions['restart'] != false) ...[
+                  _item(
+                      t,
+                      Icons.restart_alt,
                       'Reiniciar agente',
-                      'A sessão vai cair por alguns segundos. Continuar?')),
-              _item(
-                  t,
-                  Icons.medical_services,
-                  'Recuperar conexão',
-                  'Reinstala o agente de tela — use se nada mais resolver',
-                  () => confirmarAcaoH3(
-                      ffi,
-                      'recuperar',
+                      'Reinicia o serviço do agente de tela',
+                      () => confirmarAcaoH3(
+                          ffi,
+                          'reiniciar-servico',
+                          'Reiniciar agente',
+                          'A sessão vai cair por alguns segundos. Continuar?')),
+                  _item(
+                      t,
+                      Icons.medical_services,
                       'Recuperar conexão',
-                      'O agente será baixado e reinstalado. A máquina pode ficar '
-                          'alguns minutos sem acesso. Continuar?'),
-                  cor: t.perigo),
+                      'Reinstala o agente de tela — use se nada mais resolver',
+                      () => confirmarAcaoH3(
+                          ffi,
+                          'recuperar',
+                          'Recuperar conexão',
+                          'O agente será baixado e reinstalado. A máquina pode ficar '
+                              'alguns minutos sem acesso. Continuar?'),
+                      cor: t.perigo),
+                ],
+                _item(t, Icons.close_rounded, 'Encerrar sessão',
+                    'Desconecta desta máquina', () async {
+                  if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
+                    return;
+                  }
+                  closeConnection(id: id);
+                }, cor: t.perigo),
+              ]),
+              if (_subtitulo != null && _construirSub != null)
+                ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: _construirSub!(context),
+                )
+              else
+                const SizedBox.shrink(),
             ],
-            _item(t, Icons.close_rounded, 'Encerrar sessão',
-                'Desconecta desta máquina', () async {
-              if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) return;
-              closeConnection(id: id);
-            }, cor: t.perigo),
-          ]),
+          ),
         ),
       ]),
     );
@@ -281,21 +387,11 @@ class H3PainelSessao extends StatelessWidget {
     }
     Widget chave(IconData icone, String titulo, String detalhe, RxBool estado,
             String ligar, String desligar) =>
-        Obx(() => SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: t.destaque,
-              secondary: Icon(icone, color: t.destaque),
-              title:
-                  Text(titulo, style: TextStyle(color: t.texto, fontSize: 13)),
-              subtitle: Text(detalhe,
-                  style: TextStyle(color: t.apagado, fontSize: 11)),
-              value: estado.value,
-              onChanged: (v) {
-                bind.sessionToggleOption(
-                    sessionId: ffi.sessionId, value: v ? ligar : desligar);
-                estado.value = v;
-              },
-            ));
+        Obx(() => _chave(t, icone, titulo, detalhe, estado.value, (v) {
+              bind.sessionToggleOption(
+                  sessionId: ffi.sessionId, value: v ? ligar : desligar);
+              estado.value = v;
+            }));
 
     final separado = m.pi.platformAdditions[kH3TravaSeparada] == true;
     return [
@@ -370,50 +466,58 @@ class H3PainelSessao extends StatelessWidget {
                 letterSpacing: 0.6)),
       );
 
-  Widget _bloco(H3Tokens t, IconData icone, String rotulo, VoidCallback acao,
-          bool ativo) =>
-      Material(
-        color: ativo ? t.linha2 : t.painel2,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: t.linha)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: acao,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icone, color: t.destaque, size: 22),
-                  const SizedBox(height: 6),
-                  Text(rotulo,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: t.texto,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600)),
-                ]),
-          ),
+  Widget _icone(H3Tokens t, IconData icone, {Color? cor, bool ativo = false}) =>
+      Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+            color: ativo ? t.linha2 : t.painel2,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: ativo ? t.destaque : t.linha)),
+        child: Icon(icone, color: cor ?? t.destaque, size: 18),
+      );
+
+  Widget _chave(H3Tokens t, IconData icone, String titulo, String detalhe,
+          bool valor, ValueChanged<bool> aoMudar) =>
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: _icone(t, icone, ativo: valor),
+        title: Text(titulo,
+            style: TextStyle(
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),
+        subtitle:
+            Text(detalhe, style: TextStyle(color: t.apagado, fontSize: 11)),
+        trailing: Switch(
+          value: valor,
+          activeColor: t.destaque,
+          onChanged: aoMudar,
         ),
+        onTap: () => aoMudar(!valor),
+      );
+
+  Widget _chaveWidget(H3Tokens t, IconData icone, Widget titulo, bool valor,
+          ValueChanged<bool>? aoMudar) =>
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: _icone(t, icone, ativo: valor),
+        title: DefaultTextStyle.merge(
+            style: TextStyle(
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w700),
+            child: titulo),
+        trailing: Switch(
+          value: valor,
+          activeColor: t.destaque,
+          onChanged: aoMudar,
+        ),
+        onTap: aoMudar == null ? null : () => aoMudar(!valor),
       );
 
   Widget _item(H3Tokens t, IconData icone, String titulo, String detalhe,
           VoidCallback acao,
-          {Color? cor}) =>
+          {Color? cor, bool ativo = false}) =>
       ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-              color: t.painel2,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: t.linha)),
-          child: Icon(icone, color: cor ?? t.destaque, size: 18),
-        ),
+        leading: _icone(t, icone, cor: cor, ativo: ativo),
         title: Text(titulo,
             style: TextStyle(
                 color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),

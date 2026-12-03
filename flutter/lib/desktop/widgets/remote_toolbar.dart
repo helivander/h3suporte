@@ -3291,6 +3291,33 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.assetName != null || widget.icon != null);
+    if (_MenuEmLinha.ativo(context)) {
+      final t = H3Tokens.of(context);
+      final cor = widget.color == _ToolbarTheme.redColor(context)
+          ? t.perigo
+          : t.destaque;
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Container(
+          width: 36,
+          height: 36,
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+              color: t.painel2,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: t.linha)),
+          child: ColorFiltered(
+            colorFilter: ColorFilter.mode(cor, BlendMode.srcIn),
+            child: widget.icon ?? SvgPicture.asset(widget.assetName!),
+          ),
+        ),
+        title: Text(translate(widget.tooltip),
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),
+        onTap: widget.onPressed,
+      );
+    }
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.assetName!,
@@ -3386,46 +3413,38 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
 
   Widget _linha(BuildContext context) {
     final t = H3Tokens.of(context);
-    return SubmenuButton(
-      menuStyle: (widget.menuStyle ?? _ToolbarTheme.defaultMenuStyle(context))
-          .copyWith(alignment: AlignmentDirectional.topEnd),
-      style: ButtonStyle(
-        minimumSize: const MaterialStatePropertyAll(Size.fromHeight(52)),
-        padding: const MaterialStatePropertyAll(EdgeInsets.zero),
-        shape: MaterialStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-      ),
-      leadingIcon: Container(
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Container(
         width: 36,
         height: 36,
-        padding: const EdgeInsets.all(2),
+        padding: const EdgeInsets.all(7),
         decoration: BoxDecoration(
-            color: widget.color, borderRadius: BorderRadius.circular(8)),
+            color: t.painel2,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: t.linha)),
         child: FittedBox(
+          child: ColorFiltered(
+            colorFilter: ColorFilter.mode(t.destaque, BlendMode.srcIn),
             child: widget.icon ??
                 SvgPicture.asset(widget.svg!,
-                    colorFilter:
-                        const ColorFilter.mode(Colors.white, BlendMode.srcIn),
                     width: _ToolbarTheme.buttonSize,
-                    height: _ToolbarTheme.buttonSize)),
-      ),
-      menuChildren: widget
-          .menuChildrenGetter(this)
-          .map((e) => _buildPointerTrackWidget(e, widget.ffi))
-          .toList(),
-      child: SizedBox(
-        width: 220,
-        child: Row(children: [
-          Expanded(
-            child: Text(translate(widget.tooltip),
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: t.texto,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700)),
+                    height: _ToolbarTheme.buttonSize),
           ),
-          Icon(Icons.chevron_right, color: t.apagado, size: 18),
-        ]),
+        ),
+      ),
+      title: Text(translate(widget.tooltip),
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),
+      trailing: Icon(Icons.chevron_right, color: t.apagado, size: 18),
+      onTap: () => H3PainelSubpagina.abrir(
+        context,
+        translate(widget.tooltip),
+        (ctx) => widget
+            .menuChildrenGetter(this)
+            .map((e) => _buildPointerTrackWidget(e, widget.ffi))
+            .toList(),
       ),
     );
   }
@@ -3511,6 +3530,24 @@ class _SubmenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_MenuEmLinha.ativo(context)) {
+      final t = H3Tokens.of(context);
+      return ExpansionTile(
+        key: key,
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(left: 12),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        iconColor: t.apagado,
+        collapsedIconColor: t.apagado,
+        title: DefaultTextStyle.merge(
+            style: TextStyle(
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w600),
+            child: child ?? const SizedBox.shrink()),
+        children:
+            menuChildren.map((e) => _buildPointerTrackWidget(e, ffi)).toList(),
+      );
+    }
     return SubmenuButton(
       key: key,
       child: child,
@@ -3536,6 +3573,29 @@ class MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_MenuEmLinha.ativo(context)) {
+      final t = H3Tokens.of(context);
+      return ListTile(
+        key: key,
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        title: DefaultTextStyle.merge(
+            style: TextStyle(color: t.texto, fontSize: 13),
+            child: child ?? const SizedBox.shrink()),
+        trailing: trailingIcon,
+        enabled: onPressed != null,
+        onTap: onPressed == null
+            ? null
+            : () {
+                if (ffi != null) {
+                  _menuDismissCallback(ffi!);
+                }
+                onPressed?.call();
+                H3PainelSubpagina.atualizar(context);
+              },
+      );
+    }
     return MenuItemButton(
         key: key,
         onPressed: onPressed != null
@@ -3566,6 +3626,29 @@ class CkbMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_MenuEmLinha.ativo(context)) {
+      final t = H3Tokens.of(context);
+      return CheckboxListTile(
+        key: key,
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        activeColor: t.destaque,
+        title: DefaultTextStyle.merge(
+            style: TextStyle(color: t.texto, fontSize: 13),
+            child: child ?? const SizedBox.shrink()),
+        value: value ?? false,
+        onChanged: onChanged == null
+            ? null
+            : (v) {
+                if (ffi != null) {
+                  _menuDismissCallback(ffi!);
+                }
+                onChanged?.call(v);
+                H3PainelSubpagina.atualizar(context);
+              },
+      );
+    }
     return CheckboxMenuButton(
       key: key,
       value: value,
@@ -3602,6 +3685,29 @@ class RdoMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_MenuEmLinha.ativo(context)) {
+      final t = H3Tokens.of(context);
+      return RadioListTile<T>(
+        key: key,
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        activeColor: t.destaque,
+        title: DefaultTextStyle.merge(
+            style: TextStyle(color: t.texto, fontSize: 13),
+            child: child ?? const SizedBox.shrink()),
+        value: value,
+        groupValue: groupValue,
+        onChanged: onChanged == null
+            ? null
+            : (v) {
+                if (ffi != null && closeOnActivate) {
+                  _menuDismissCallback(ffi!);
+                }
+                onChanged?.call(v);
+                H3PainelSubpagina.atualizar(context);
+              },
+      );
+    }
     return RadioMenuButton(
       value: value,
       groupValue: groupValue,
