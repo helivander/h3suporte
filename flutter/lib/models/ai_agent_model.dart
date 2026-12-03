@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -47,6 +48,7 @@ Rules:
 - Before anything destructive or hard to undo (deleting data, formatting, uninstalling, changing security settings, sending messages, purchases or payments), stop and ask the technician to confirm in the chat.
 - Never type passwords or other credentials. When a login or elevation prompt appears, stop and ask the technician to enter it.
 - Take a screenshot before acting and after actions whose result you need to check. Do not assume an action worked.
+- Be fast and direct: batch obvious sequential actions in the same turn (e.g., click a field, type, and press Return, or use keyboard shortcuts like Win+R / Ctrl+L) before taking a single verification screenshot.
 - Keep chat messages short and write them in the technician's language. When the task is done, or you are blocked, say so in one or two sentences.''';
 
 enum AiAgentStatus { idle, running, awaitingApproval }
@@ -910,7 +912,12 @@ class AiAgentModel {
       default:
         throw 'Unsupported action: $name';
     }
-    await Future.delayed(const Duration(milliseconds: 300));
+    final pausaMs = switch (name) {
+      'mouse_move' || 'left_mouse_down' || 'left_mouse_up' => 40,
+      'type' || 'key' || 'scroll' || 'hold_key' => 80,
+      _ => 120,
+    };
+    await Future.delayed(Duration(milliseconds: pausaMs));
     return _ok;
   }
 
@@ -1106,10 +1113,11 @@ class AiAgentModel {
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     image.dispose();
     if (data == null) throw 'Failed to encode the screenshot';
-    return img.encodeJpg(
+    final rgba = data.buffer.asUint8List();
+    return Isolate.run(() => img.encodeJpg(
         img.Image.fromBytes(
-            width: width, height: height, bytes: data.buffer, numChannels: 4),
-        quality: 80);
+            width: width, height: height, bytes: rgba.buffer, numChannels: 4),
+        quality: 72));
   }
 
   Future<Uint8List> _scale(Uint8List png) async {

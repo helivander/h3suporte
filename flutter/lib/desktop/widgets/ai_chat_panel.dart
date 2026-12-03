@@ -182,10 +182,27 @@ class _AiChatPanelState extends State<AiChatPanel> {
           Text(translate('AI assistant'),
               style: TextStyle(
                   fontWeight: FontWeight.w600, fontSize: 15, color: t.texto)),
-          Text(subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: t.apagado)),
+          Obx(() {
+            final cor = switch (model.status.value) {
+              AiAgentStatus.running => t.destaque,
+              AiAgentStatus.awaitingApproval => t.aviso,
+              AiAgentStatus.idle => t.ok,
+            };
+            return Row(children: [
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
+              ),
+              Expanded(
+                child: Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: t.apagado)),
+              ),
+            ]);
+          }),
         ])),
         Obx(() => _headerButton(
             t,
@@ -346,9 +363,7 @@ class _AiChatPanelState extends State<AiChatPanel> {
     return Column(children: [
       Expanded(
           child: Obx(() => model.entries.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _notice(t, translate('ai-agent-privacy-tip')))
+              ? _emptyState(t)
               : ListView.builder(
                   controller: _scroll,
                   padding: const EdgeInsets.all(16),
@@ -419,6 +434,47 @@ class _AiChatPanelState extends State<AiChatPanel> {
     ]);
   }
 
+  static const _atalhosRapidos = [
+    'Verificar espaço em disco',
+    'Abrir Gerenciador de Tarefas',
+    'Ver IP e rede',
+    'Limpar arquivos temporários',
+  ];
+
+  Widget _emptyState(H3Tokens t) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Sugestões rápidas',
+            style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+                color: t.apagado)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final texto in _atalhosRapidos)
+              ActionChip(
+                backgroundColor: t.painel2,
+                side: BorderSide(color: t.linha2),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+                avatar: Icon(Icons.bolt_rounded, size: 15, color: t.destaque),
+                label: Text(texto,
+                    style: TextStyle(fontSize: 12, color: t.texto)),
+                onPressed: () => model.send(texto),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _notice(t, translate('ai-agent-privacy-tip')),
+      ],
+    );
+  }
+
   Widget _actionButton(
           IconData icon, String tip, Color bg, Color fg, VoidCallback onTap,
           {Color? border}) =>
@@ -480,6 +536,12 @@ class _AiChatPanelState extends State<AiChatPanel> {
         const SizedBox(height: 10),
         Row(children: [
           ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: t.destaque,
+                foregroundColor: t.destaqueTinta,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
               onPressed: () => model.approve(true),
               child: Text(translate('Accept'))),
           const SizedBox(width: 8),
@@ -525,16 +587,22 @@ class _AiChatPanelState extends State<AiChatPanel> {
           alignment: Alignment.centerLeft,
           child: Container(
             margin: const EdgeInsets.symmetric(vertical: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: BoxDecoration(
                 color: t.painel2,
                 border: Border.all(color: t.linha2),
-                borderRadius: BorderRadius.circular(6)),
-            child: Text(e.text,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontFamily: 'monospace', fontSize: 12, color: t.apagado)),
+                borderRadius: BorderRadius.circular(8)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.bolt_rounded, size: 13, color: t.destaque),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(e.text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: 'monospace', fontSize: 12, color: t.apagado)),
+              ),
+            ]),
           ),
         );
       case AiEntryKind.info:
@@ -547,10 +615,21 @@ class _AiChatPanelState extends State<AiChatPanel> {
                   color: t.apagado)),
         );
       case AiEntryKind.error:
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: SelectableText(e.text,
-              style: TextStyle(fontSize: 12, color: t.perigo)),
+        return Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+              color: t.perigo.withOpacity(0.08),
+              border: Border.all(color: t.perigo.withOpacity(0.45)),
+              borderRadius: BorderRadius.circular(10)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.error_outline_rounded, size: 16, color: t.perigo),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SelectableText(e.text,
+                  style: TextStyle(fontSize: 12, color: t.perigo)),
+            ),
+          ]),
         );
     }
   }

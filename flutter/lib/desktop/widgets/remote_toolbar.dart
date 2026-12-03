@@ -3341,8 +3341,13 @@ class _ChatMenuState extends State<_ChatMenu> {
   }
 
   textChat() {
+    final t = H3Tokens.of(context);
     return MenuButton(
-        child: Text(translate('Text chat')),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.chat_bubble_outline_rounded, size: 17, color: t.destaque),
+          const SizedBox(width: 10),
+          Text(translate('Text chat')),
+        ]),
         ffi: widget.ffi,
         onPressed: _textChatOnPressed);
   }
@@ -3361,8 +3366,13 @@ class _ChatMenuState extends State<_ChatMenu> {
   }
 
   voiceCall() {
+    final t = H3Tokens.of(context);
     return MenuButton(
-      child: Text(translate('Voice call')),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.mic_rounded, size: 17, color: t.destaque),
+        const SizedBox(width: 10),
+        Text(translate('Voice call')),
+      ]),
       ffi: widget.ffi,
       onPressed: () =>
           bind.sessionRequestVoiceCall(sessionId: widget.ffi.sessionId),
