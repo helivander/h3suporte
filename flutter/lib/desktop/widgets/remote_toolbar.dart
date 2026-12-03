@@ -769,36 +769,171 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   }
 
   double _alturaBotaoMenu = 0;
+  bool _barraSuperiorRecolhida = false;
 
   Widget _buildMenuLateral(BuildContext context) {
     return Theme(
       data: themeData(),
       child: LayoutBuilder(
-        builder: (context, area) => Obx(() {
-          if (widget.ffi.h3PainelAberto.isTrue) {
-            return Align(
-              alignment: Alignment.centerLeft,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: -1, end: 0),
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                builder: (_, dx, child) => FractionalTranslation(
-                    translation: Offset(dx, 0), child: child),
-                child: SizedBox(
-                  width: 320,
-                  height: area.maxHeight,
-                  child: H3PainelSessao(
-                      id: widget.id,
-                      ffi: widget.ffi,
-                      acoes: () => _acoesMenuLateral(context),
-                      ajustes: () => _ajustesMenuLateral(context)),
+        builder: (context, area) => Stack(
+          fit: StackFit.expand,
+          children: [
+            _buildBarraSuperior(context),
+            Obx(() {
+              if (widget.ffi.h3PainelAberto.isTrue) {
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: -1, end: 0),
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, dx, child) => FractionalTranslation(
+                        translation: Offset(dx, 0), child: child),
+                    child: SizedBox(
+                      width: 320,
+                      height: area.maxHeight,
+                      child: H3PainelSessao(
+                          id: widget.id,
+                          ffi: widget.ffi,
+                          acoes: () => _acoesMenuLateral(context),
+                          ajustes: () => _ajustesMenuLateral(context)),
+                    ),
+                  ),
+                );
+              }
+              return _buildBotaoMenu(context, area.maxHeight);
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Barra superior enxuta com os recursos mais usados (visão, resolução,
+  /// arquivos, chat, IA e atalho para o menu completo).
+  Widget _buildBarraSuperior(BuildContext context) {
+    final t = H3Tokens.of(context);
+    return StatefulBuilder(
+      builder: (context, atualizar) {
+        if (_barraSuperiorRecolhida) {
+          const raio = BorderRadius.vertical(bottom: Radius.circular(10));
+          return Align(
+            alignment: Alignment.topCenter,
+            child: Tooltip(
+              message: 'Mostrar barra rápida',
+              child: Material(
+                color: t.painel.withOpacity(0.92),
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                    borderRadius: raio, side: BorderSide(color: t.linha2)),
+                child: InkWell(
+                  borderRadius: raio,
+                  onTap: () => atualizar(() => _barraSuperiorRecolhida = false),
+                  child: SizedBox(
+                    width: 48,
+                    height: 18,
+                    child: Icon(Icons.keyboard_arrow_down_rounded,
+                        color: t.destaque, size: 18),
+                  ),
                 ),
               ),
-            );
-          }
-          return _buildBotaoMenu(context, area.maxHeight);
-        }),
-      ),
+            ),
+          );
+        }
+
+        final privacidade = PrivacyModeState.find(widget.id);
+        final variosMonitores = (privacidade.isEmpty ||
+                allowDisplaySwitchInPrivacyMode(pi, privacidade.value)) &&
+            pi.displaysCount.value > 1;
+        final corBotao = _ToolbarTheme.blueColor(context);
+        final corHover = _ToolbarTheme.hoverBlueColor(context);
+        final raio = BorderRadius.circular(16);
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Material(
+              color: t.painel.withOpacity(0.94),
+              elevation: _ToolbarTheme.elevation,
+              shadowColor: MyTheme.color(context).shadow,
+              borderRadius: raio,
+              child: _ToolbarTheme.borderWrapper(
+                context,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(width: _ToolbarTheme.buttonHMargin),
+                    if (variosMonitores)
+                      _MonitorMenu(
+                          id: widget.id,
+                          ffi: widget.ffi,
+                          edge: _ToolbarEdge.top,
+                          setRemoteState: widget.setRemoteState),
+                    _DisplayMenu(
+                        id: widget.id,
+                        ffi: widget.ffi,
+                        state: widget.state,
+                        setFullscreen: _setFullscreen),
+                    _IconMenuButton(
+                      tooltip: 'Arquivos da máquina',
+                      icon: const Icon(Icons.folder_open_rounded,
+                          color: Colors.white, size: 18),
+                      color: corBotao,
+                      hoverColor: corHover,
+                      onPressed: () => connect(context, widget.id,
+                          isFileTransfer: true,
+                          connToken: bind.sessionGetConnToken(
+                              sessionId: widget.ffi.sessionId)),
+                    ),
+                    _ChatMenu(id: widget.id, ffi: widget.ffi),
+                    if (!isWeb) _VoiceCallMenu(id: widget.id, ffi: widget.ffi),
+                    if (kH3IaBuild && !isWeb)
+                      _IconMenuButton(
+                        tooltip: 'Assistente IA',
+                        icon: const Icon(Icons.smart_toy_outlined,
+                            color: Colors.white, size: 18),
+                        color: corBotao,
+                        hoverColor: corHover,
+                        onPressed: widget.ffi.aiAgentModel.togglePanel,
+                      ),
+                    Container(
+                      width: 1,
+                      height: 22,
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      color: t.linha2,
+                    ),
+                    _IconMenuButton(
+                      tooltip: 'Menu da sessão',
+                      icon: const Icon(Icons.menu_rounded,
+                          color: Colors.white, size: 18),
+                      color: t.painel2,
+                      hoverColor: t.linha2,
+                      onPressed: () => widget.ffi.h3PainelAberto.value = true,
+                    ),
+                    Tooltip(
+                      message: 'Recolher barra',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () =>
+                            atualizar(() => _barraSuperiorRecolhida = true),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Icon(Icons.keyboard_arrow_up_rounded,
+                              color: t.apagado, size: 18),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: _ToolbarTheme.buttonHMargin),
+                  ],
+                ),
+                raio,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

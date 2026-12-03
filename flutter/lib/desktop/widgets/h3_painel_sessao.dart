@@ -75,9 +75,17 @@ class H3PainelSessao extends StatefulWidget {
 class _H3PainelSessaoState extends State<H3PainelSessao> {
   String? _subtitulo;
   List<Widget> Function(BuildContext)? _construirSub;
+  final TextEditingController _buscaCtrl = TextEditingController();
+  String _busca = '';
 
   String get id => widget.id;
   FFI get ffi => widget.ffi;
+
+  @override
+  void dispose() {
+    _buscaCtrl.dispose();
+    super.dispose();
+  }
 
   void _abrirSub(String titulo, List<Widget> Function(BuildContext) itens) {
     setState(() {
@@ -127,11 +135,14 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
         if (c.actionId != null && c.onPressed != null)
           c.actionId!: c.onPressed!
     };
-    final itensControle = <Widget>[];
+    final itensControle = <({String busca, Widget widget})>[];
     void acao(IconData icone, String titulo, String detalhe, VoidCallback? fn,
         {bool ativo = false}) {
       if (fn != null) {
-        itensControle.add(_item(t, icone, titulo, detalhe, fn, ativo: ativo));
+        itensControle.add((
+          busca: '$titulo $detalhe'.toLowerCase(),
+          widget: _item(t, icone, titulo, detalhe, fn, ativo: ativo),
+        ));
       }
     }
 
@@ -150,26 +161,34 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
         controles[kShortcutActionScreenshot]);
     if (bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
         (m.permissions['recording'] != false || ffi.recordingModel.start)) {
-      itensControle.add(ChangeNotifierProvider.value(
-        value: ffi.recordingModel,
-        child: Consumer<RecordingModel>(
-            builder: (_, r, __) => _chave(
-                t,
-                Icons.videocam,
-                'Gravar sessão',
-                r.start ? 'Gravação em andamento' : 'Registra o atendimento em vídeo',
-                r.start,
-                (_) => r.toggle())),
+      itensControle.add((
+        busca: 'gravar sessao video gravacao',
+        widget: ChangeNotifierProvider.value(
+          value: ffi.recordingModel,
+          child: Consumer<RecordingModel>(
+              builder: (_, r, __) => _chave(
+                  t,
+                  Icons.videocam,
+                  'Gravar sessão',
+                  r.start
+                      ? 'Gravação em andamento'
+                      : 'Registra o atendimento em vídeo',
+                  r.start,
+                  (_) => r.toggle())),
+        ),
       ));
     }
     final telaCheia = stateGlobal.fullscreen.isTrue;
-    itensControle.add(_chave(
-        t,
-        telaCheia ? Icons.fullscreen_exit : Icons.fullscreen,
-        'Tela cheia',
-        'Expande a janela da sessão',
-        telaCheia,
-        (v) => stateGlobal.setFullscreen(v)));
+    itensControle.add((
+      busca: 'tela cheia fullscreen expandir janela',
+      widget: _chave(
+          t,
+          telaCheia ? Icons.fullscreen_exit : Icons.fullscreen,
+          'Tela cheia',
+          'Expande a janela da sessão',
+          telaCheia,
+          (v) => stateGlobal.setFullscreen(v)),
+    ));
     if (telaCheia && !isMacOS && !isWebDesktop) {
       acao(
           Icons.minimize,
@@ -181,18 +200,21 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     final agente = podeControlar && pi.platformAdditions[kH3Acoes] == true;
     final windows = pi.platform == kPeerPlatformWindows;
     if (agente && pi.platform != kPeerPlatformMacOS) {
-      itensControle.add(Obx(() {
-        final oculto = ffi.h3FundoOculto.value;
-        return _chave(
-            t,
-            Icons.wallpaper,
-            'Ocultar plano de fundo',
-            'Deixa o fundo neutro durante o suporte',
-            oculto, (v) {
-          pedirAcaoH3(ffi, v ? 'ocultar-fundo' : 'mostrar-fundo');
-          ffi.h3FundoOculto.value = v;
-        });
-      }));
+      itensControle.add((
+        busca: 'ocultar plano de fundo papel parede wallpaper',
+        widget: Obx(() {
+          final oculto = ffi.h3FundoOculto.value;
+          return _chave(
+              t,
+              Icons.wallpaper,
+              'Ocultar plano de fundo',
+              'Deixa o fundo neutro durante o suporte',
+              oculto, (v) {
+            pedirAcaoH3(ffi, v ? 'ocultar-fundo' : 'mostrar-fundo');
+            ffi.h3FundoOculto.value = v;
+          });
+        }),
+      ));
     }
     acao(Icons.notifications, 'Notificar usuário',
         'Envia um aviso no chat da máquina', () => notificarH3(ffi));
@@ -255,6 +277,110 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     final privacidade =
         toolbarPrivacyMode(PrivacyModeState.find(id), context, id, ffi);
     final travas = _travas(t);
+    final acoesExtras = widget.acoes();
+    final ajustesLista = widget.ajustes();
+
+    final itensArquivos = <({String busca, Widget widget})>[
+      if (podeControlar && m.permissions['file'] != false)
+        (
+          busca: 'enviar arquivo area de trabalho upload',
+          widget: _item(
+              t,
+              Icons.upload_file,
+              'Enviar arquivo',
+              'Vai para a Área de Trabalho · ou arraste e solte na tela',
+              () => escolherEEnviarH3(context, id, ffi)),
+        ),
+      (
+        busca: 'arquivos da maquina transferencia baixar enviar pasta',
+        widget: _item(
+            t,
+            Icons.folder_open,
+            'Arquivos da máquina',
+            'Enviar, baixar e organizar arquivos da máquina',
+            () => connect(context, id,
+                isFileTransfer: true,
+                connToken:
+                    bind.sessionGetConnToken(sessionId: ffi.sessionId))),
+      ),
+    ];
+
+    final itensConexao = <({String busca, Widget widget})>[
+      (
+        busca: 'reiniciar conexao reconectar tela',
+        widget: _item(
+            t,
+            Icons.sync,
+            'Reiniciar conexão',
+            'Reconecta a sessão de tela',
+            () => ffi.ffiModel
+                .reconnect(ffi.dialogManager, ffi.sessionId, false)),
+      ),
+      if (agente && windows && m.permissions['restart'] != false) ...[
+        (
+          busca: 'reiniciar agente servico tela',
+          widget: _item(
+              t,
+              Icons.restart_alt,
+              'Reiniciar agente',
+              'Reinicia o serviço do agente de tela',
+              () => confirmarAcaoH3(
+                  ffi,
+                  'reiniciar-servico',
+                  'Reiniciar agente',
+                  'A sessão vai cair por alguns segundos. Continuar?')),
+        ),
+        (
+          busca: 'recuperar conexao reinstalar agente',
+          widget: _item(
+              t,
+              Icons.medical_services,
+              'Recuperar conexão',
+              'Reinstala o agente de tela — use se nada mais resolver',
+              () => confirmarAcaoH3(
+                  ffi,
+                  'recuperar',
+                  'Recuperar conexão',
+                  'O agente será baixado e reinstalado. A máquina pode ficar '
+                      'alguns minutos sem acesso. Continuar?'),
+              cor: t.perigo),
+        ),
+      ],
+      (
+        busca: 'encerrar sessao desconectar fechar sair',
+        widget: _item(t, Icons.close_rounded, 'Encerrar sessão',
+            'Desconecta desta máquina', () async {
+          if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
+            return;
+          }
+          closeConnection(id: id);
+        }, cor: t.perigo),
+      ),
+    ];
+
+    final termo = _busca.trim().toLowerCase();
+    final resultadosBusca = termo.isEmpty
+        ? const <Widget>[]
+        : <Widget>[
+            for (final i in itensControle)
+              if (i.busca.contains(termo)) i.widget,
+            if ('comandos rapidos atalhos terminais cmd regedit servicos diagnostico'
+                .contains(termo))
+              ...acoesExtras,
+            if ('modo privacidade ocultar tela'.contains(termo))
+              for (final p in privacidade)
+                _chaveWidget(
+                    t, Icons.visibility_off, p.child, p.value, p.onChanged),
+            if ('travar teclado mouse bloquear usuario'.contains(termo))
+              ...travas,
+            if ('selecionar tela monitor exibicao resolucao escala qualidade codec teclado cursor chat chamada voz'
+                .contains(termo))
+              ...ajustesLista,
+            for (final i in itensArquivos)
+              if (i.busca.contains(termo)) i.widget,
+            for (final i in itensConexao)
+              if (i.busca.contains(termo)) i.widget,
+          ];
 
     return Material(
       color: t.painel,
@@ -289,80 +415,86 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
           ]),
         ),
         Divider(height: 1, color: t.linha),
+        if (_subtitulo == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+            child: TextField(
+              controller: _buscaCtrl,
+              onChanged: (v) => setState(() => _busca = v),
+              style: TextStyle(color: t.texto, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Buscar função...',
+                hintStyle: TextStyle(color: t.apagado, fontSize: 13),
+                prefixIcon: Icon(Icons.search, color: t.apagado, size: 18),
+                suffixIcon: _busca.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(Icons.close, color: t.apagado, size: 16),
+                        onPressed: () {
+                          _buscaCtrl.clear();
+                          setState(() => _busca = '');
+                        },
+                      )
+                    : null,
+                isDense: true,
+                filled: true,
+                fillColor: t.painel2,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: t.linha),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: t.linha),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: t.destaque),
+                ),
+              ),
+            ),
+          ),
         Expanded(
           child: IndexedStack(
             index: _subtitulo != null && _construirSub != null ? 1 : 0,
             children: [
-              ListView(padding: const EdgeInsets.all(14), children: [
-                _titulo(t, 'Controle remoto'),
-                ...itensControle,
-                ...widget.acoes(),
-                if (privacidade.isNotEmpty || travas.isNotEmpty) ...[
-                  _titulo(t, 'Sessão'),
-                  for (final p in privacidade)
-                    _chaveWidget(
-                        t, Icons.visibility_off, p.child, p.value, p.onChanged),
-                  ...travas,
-                ],
-                _titulo(t, 'Ajustes'),
-                ...widget.ajustes(),
-                _titulo(t, 'Arquivos'),
-                if (podeControlar && m.permissions['file'] != false)
-                  _item(
-                      t,
-                      Icons.upload_file,
-                      'Enviar arquivo',
-                      'Vai para a Área de Trabalho · ou arraste e solte na tela',
-                      () => escolherEEnviarH3(context, id, ffi)),
-                _item(
-                    t,
-                    Icons.folder_open,
-                    'Arquivos da máquina',
-                    'Enviar, baixar e organizar arquivos da máquina',
-                    () => connect(context, id,
-                        isFileTransfer: true,
-                        connToken:
-                            bind.sessionGetConnToken(sessionId: ffi.sessionId))),
-                _titulo(t, 'Conexão'),
-                _item(
-                    t,
-                    Icons.sync,
-                    'Reiniciar conexão',
-                    'Reconecta a sessão de tela',
-                    () => ffi.ffiModel
-                        .reconnect(ffi.dialogManager, ffi.sessionId, false)),
-                if (agente && windows && m.permissions['restart'] != false) ...[
-                  _item(
-                      t,
-                      Icons.restart_alt,
-                      'Reiniciar agente',
-                      'Reinicia o serviço do agente de tela',
-                      () => confirmarAcaoH3(
-                          ffi,
-                          'reiniciar-servico',
-                          'Reiniciar agente',
-                          'A sessão vai cair por alguns segundos. Continuar?')),
-                  _item(
-                      t,
-                      Icons.medical_services,
-                      'Recuperar conexão',
-                      'Reinstala o agente de tela — use se nada mais resolver',
-                      () => confirmarAcaoH3(
-                          ffi,
-                          'recuperar',
-                          'Recuperar conexão',
-                          'O agente será baixado e reinstalado. A máquina pode ficar '
-                              'alguns minutos sem acesso. Continuar?'),
-                      cor: t.perigo),
-                ],
-                _item(t, Icons.close_rounded, 'Encerrar sessão',
-                    'Desconecta desta máquina', () async {
-                  if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
-                    return;
-                  }
-                  closeConnection(id: id);
-                }, cor: t.perigo),
-              ]),
+              if (termo.isNotEmpty)
+                ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: resultadosBusca.isEmpty
+                      ? [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: Text(
+                              'Nenhuma função encontrada para "$_busca".',
+                              textAlign: TextAlign.center,
+                              style:
+                                  TextStyle(color: t.apagado, fontSize: 12),
+                            ),
+                          ),
+                        ]
+                      : resultadosBusca,
+                )
+              else
+                ListView(padding: const EdgeInsets.all(14), children: [
+                  _titulo(t, 'Controle remoto'),
+                  for (final i in itensControle) i.widget,
+                  ...acoesExtras,
+                  if (privacidade.isNotEmpty || travas.isNotEmpty) ...[
+                    _titulo(t, 'Sessão'),
+                    for (final p in privacidade)
+                      _chaveWidget(
+                          t, Icons.visibility_off, p.child, p.value, p.onChanged),
+                    ...travas,
+                  ],
+                  _titulo(t, 'Ajustes'),
+                  ...ajustesLista,
+                  _titulo(t, 'Arquivos'),
+                  for (final i in itensArquivos) i.widget,
+                  _titulo(t, 'Conexão'),
+                  for (final i in itensConexao) i.widget,
+                ]),
               if (_subtitulo != null && _construirSub != null)
                 ListView(
                   padding: const EdgeInsets.all(14),
