@@ -140,7 +140,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
         {bool ativo = false}) {
       if (fn != null) {
         itensControle.add((
-          busca: '$titulo $detalhe'.toLowerCase(),
+          busca: _normalizar('$titulo $detalhe'),
           widget: _item(t, icone, titulo, detalhe, fn, ativo: ativo),
         ));
       }
@@ -358,7 +358,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
       ),
     ];
 
-    final termo = _busca.trim().toLowerCase();
+    final termo = _normalizar(_busca.trim());
     final resultadosBusca = termo.isEmpty
         ? const <Widget>[]
         : <Widget>[
@@ -586,6 +586,16 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
         onCancel: close,
       );
     });
+  }
+
+  String _normalizar(String texto) {
+    const com = 'áàâãäéèêëíìîïóòôõöúùûüç';
+    const sem = 'aaaaaeeeeiiiiooooouuuuc';
+    var r = texto.toLowerCase();
+    for (var i = 0; i < com.length; i++) {
+      r = r.replaceAll(com[i], sem[i]);
+    }
+    return r;
   }
 
   Widget _titulo(H3Tokens t, String texto) => Padding(

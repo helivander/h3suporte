@@ -367,9 +367,7 @@ class _ToolbarTheme {
   static double dividerSpaceToAction = isWindows ? 8 : 14;
 
   static double menuBorderRadius = 14.0;
-  static EdgeInsets menuPadding = isWindows
-      ? EdgeInsets.fromLTRB(6, 6, 6, 6)
-      : EdgeInsets.fromLTRB(6, 6, 6, 6);
+  static EdgeInsets menuPadding = const EdgeInsets.all(10);
   static const double menuButtonBorderRadius = 8.0;
 
   static Color borderColor(BuildContext context) => H3Tokens.of(context).linha2;
@@ -378,6 +376,7 @@ class _ToolbarTheme {
       H3Tokens.of(context).linha;
 
   static MenuStyle defaultMenuStyle(BuildContext context) => MenuStyle(
+        elevation: const MaterialStatePropertyAll(10),
         backgroundColor:
             MaterialStatePropertyAll(H3Tokens.of(context).painel),
         surfaceTintColor: const MaterialStatePropertyAll(Colors.transparent),
@@ -768,7 +767,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     });
   }
 
-  double _alturaBotaoMenu = 0;
   bool _barraSuperiorRecolhida = false;
 
   Widget _buildMenuLateral(BuildContext context) {
@@ -780,28 +778,28 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
           children: [
             _buildBarraSuperior(context),
             Obx(() {
-              if (widget.ffi.h3PainelAberto.isTrue) {
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: -1, end: 0),
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, dx, child) => FractionalTranslation(
-                        translation: Offset(dx, 0), child: child),
-                    child: SizedBox(
-                      width: 320,
-                      height: area.maxHeight,
-                      child: H3PainelSessao(
-                          id: widget.id,
-                          ffi: widget.ffi,
-                          acoes: () => _acoesMenuLateral(context),
-                          ajustes: () => _ajustesMenuLateral(context)),
-                    ),
-                  ),
-                );
+              if (widget.ffi.h3PainelAberto.isFalse) {
+                return const SizedBox.shrink();
               }
-              return _buildBotaoMenu(context, area.maxHeight);
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: -1, end: 0),
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, dx, child) => FractionalTranslation(
+                      translation: Offset(dx, 0), child: child),
+                  child: SizedBox(
+                    width: 320,
+                    height: area.maxHeight,
+                    child: H3PainelSessao(
+                        id: widget.id,
+                        ffi: widget.ffi,
+                        acoes: () => _acoesMenuLateral(context),
+                        ajustes: () => _ajustesMenuLateral(context)),
+                  ),
+                ),
+              );
             }),
           ],
         ),
@@ -810,7 +808,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   }
 
   /// Barra superior enxuta com os recursos mais usados (visão, resolução,
-  /// arquivos, chat, IA e atalho para o menu completo).
+  /// arquivos, chat, IA e atalho único para o menu completo).
   Widget _buildBarraSuperior(BuildContext context) {
     final t = H3Tokens.of(context);
     return StatefulBuilder(
@@ -841,13 +839,12 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
           );
         }
 
-        final privacidade = PrivacyModeState.find(widget.id);
-        final variosMonitores = (privacidade.isEmpty ||
-                allowDisplaySwitchInPrivacyMode(pi, privacidade.value)) &&
-            pi.displaysCount.value > 1;
         final corBotao = _ToolbarTheme.blueColor(context);
         final corHover = _ToolbarTheme.hoverBlueColor(context);
         final raio = BorderRadius.circular(16);
+        final m = widget.ffi.ffiModel;
+        final podeEnviarArquivo =
+            m.keyboard && !m.viewOnly && m.permissions['file'] != false;
 
         return Align(
           alignment: Alignment.topCenter,
@@ -864,27 +861,52 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox(width: _ToolbarTheme.buttonHMargin),
-                    if (variosMonitores)
-                      _MonitorMenu(
+                    Obx(() {
+                      final privacidade = PrivacyModeState.find(widget.id);
+                      final variosMonitores = (privacidade.isEmpty ||
+                              allowDisplaySwitchInPrivacyMode(
+                                  pi, privacidade.value)) &&
+                          pi.displaysCount.value > 1;
+                      if (!variosMonitores) return const SizedBox.shrink();
+                      return _MonitorMenu(
                           id: widget.id,
                           ffi: widget.ffi,
                           edge: _ToolbarEdge.top,
-                          setRemoteState: widget.setRemoteState),
+                          setRemoteState: widget.setRemoteState);
+                    }),
                     _DisplayMenu(
                         id: widget.id,
                         ffi: widget.ffi,
                         state: widget.state,
                         setFullscreen: _setFullscreen),
-                    _IconMenuButton(
-                      tooltip: 'Arquivos da máquina',
-                      icon: const Icon(Icons.folder_open_rounded,
-                          color: Colors.white, size: 18),
+                    _IconSubmenuButton(
+                      tooltip: 'Transferência de arquivos',
+                      icon: SizedBox(
+                        width: _ToolbarTheme.buttonSize,
+                        height: _ToolbarTheme.buttonSize,
+                        child: const Icon(Icons.folder_open_rounded,
+                            color: Colors.white, size: 18),
+                      ),
                       color: corBotao,
                       hoverColor: corHover,
-                      onPressed: () => connect(context, widget.id,
-                          isFileTransfer: true,
-                          connToken: bind.sessionGetConnToken(
-                              sessionId: widget.ffi.sessionId)),
+                      ffi: widget.ffi,
+                      menuChildrenGetter: (_) => [
+                        if (podeEnviarArquivo)
+                          MenuButton(
+                            ffi: widget.ffi,
+                            child: const Text('Enviar arquivo (Área de Trabalho)'),
+                            onPressed: () => escolherEEnviarH3(
+                                context, widget.id, widget.ffi),
+                          ),
+                        MenuButton(
+                          ffi: widget.ffi,
+                          child: const Text('Arquivos da máquina'),
+                          onPressed: () => connect(context, widget.id,
+                              isFileTransfer: true,
+                              connToken: bind.sessionGetConnToken(
+                                  sessionId: widget.ffi.sessionId)),
+                        ),
+                      ],
                     ),
                     _ChatMenu(id: widget.id, ffi: widget.ffi),
                     if (!isWeb) _VoiceCallMenu(id: widget.id, ffi: widget.ffi),
@@ -909,7 +931,8 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                           color: Colors.white, size: 18),
                       color: t.painel2,
                       hoverColor: t.linha2,
-                      onPressed: () => widget.ffi.h3PainelAberto.value = true,
+                      onPressed: () => widget.ffi.h3PainelAberto.value =
+                          !widget.ffi.h3PainelAberto.value,
                     ),
                     Tooltip(
                       message: 'Recolher barra',
@@ -934,39 +957,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
           ),
         );
       },
-    );
-  }
-
-  /// Hambúrguer na borda esquerda; arraste na vertical para não cobrir a tela.
-  Widget _buildBotaoMenu(BuildContext context, double altura) {
-    final t = H3Tokens.of(context);
-    const raio = BorderRadius.horizontal(right: Radius.circular(12));
-    return StatefulBuilder(
-      builder: (context, mover) => Align(
-        alignment: Alignment(-1, _alturaBotaoMenu),
-        child: GestureDetector(
-          onVerticalDragUpdate: (d) => mover(() => _alturaBotaoMenu =
-              (_alturaBotaoMenu + d.delta.dy * 2 / altura).clamp(-1.0, 1.0)),
-          child: Tooltip(
-            message: 'Menu da sessão',
-            child: Material(
-              color: t.painel.withOpacity(0.92),
-              elevation: 6,
-              shape: RoundedRectangleBorder(
-                  borderRadius: raio, side: BorderSide(color: t.linha2)),
-              child: InkWell(
-                borderRadius: raio,
-                onTap: () => widget.ffi.h3PainelAberto.value = true,
-                child: SizedBox(
-                    width: 34,
-                    height: 46,
-                    child:
-                        Icon(Icons.menu_rounded, color: t.destaque, size: 22)),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1161,8 +1151,10 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     return Theme.of(context).copyWith(
       menuButtonTheme: MenuButtonThemeData(
         style: ButtonStyle(
-          minimumSize: MaterialStatePropertyAll(Size(64, 32)),
-          textStyle: MaterialStatePropertyAll(
+          minimumSize: const MaterialStatePropertyAll(Size(180, 36)),
+          padding: const MaterialStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
+          textStyle: const MaterialStatePropertyAll(
             TextStyle(fontWeight: FontWeight.normal),
           ),
           shape: MaterialStatePropertyAll(RoundedRectangleBorder(
