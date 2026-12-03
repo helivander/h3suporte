@@ -158,12 +158,14 @@ class TTextMenu {
   Widget? trailingIcon;
   bool divider;
   final String? actionId;
+  final bool ocultarNoPainel;
   TTextMenu(
       {required this.child,
       required this.onPressed,
       this.trailingIcon,
       this.divider = false,
-      this.actionId});
+      this.actionId,
+      this.ocultarNoPainel = false});
 
   Widget getChild() {
     if (trailingIcon != null) {
@@ -531,7 +533,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           }
           await sendClipboardKeystrokes();
         },
-        actionId: kShortcutActionSendClipboardKeystrokes));
+        actionId: kShortcutActionSendClipboardKeystrokes,
+        ocultarNoPainel: true));
   }
   if (isDefaultConn &&
       isWaylandPeer &&
@@ -593,7 +596,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Transfer file')),
-          onPressed: () => connectWithToken(isFileTransfer: true)),
+          onPressed: () => connectWithToken(isFileTransfer: true),
+          ocultarNoPainel: true),
     );
     v.add(
       TTextMenu(
@@ -647,7 +651,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       TTextMenu(
           child: Text('${translate("Insert Ctrl + Alt + Del")}'),
           onPressed: () => bind.sessionCtrlAltDel(sessionId: sessionId),
-          actionId: kShortcutActionSendCtrlAltDel),
+          actionId: kShortcutActionSendCtrlAltDel,
+          ocultarNoPainel: true),
     );
   }
   // restart
@@ -661,7 +666,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           child: Text(translate('Restart remote device')),
           onPressed: () =>
               showRestartRemoteDevice(pi, id, sessionId, ffi.dialogManager),
-          actionId: kShortcutActionRestartRemote),
+          actionId: kShortcutActionRestartRemote,
+          ocultarNoPainel: true),
     );
   }
   // insertLock
@@ -670,7 +676,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       TTextMenu(
           child: Text(translate('Insert Lock')),
           onPressed: () => bind.sessionLockScreen(sessionId: sessionId),
-          actionId: kShortcutActionInsertLock),
+          actionId: kShortcutActionInsertLock,
+          ocultarNoPainel: true),
     );
   }
   // blockUserInput
@@ -689,7 +696,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
               value: '${blockInput.value ? 'un' : ''}block-input');
           blockInput.value = !blockInput.value;
         },
-        actionId: kShortcutActionToggleBlockInput));
+        actionId: kShortcutActionToggleBlockInput,
+        ocultarNoPainel: true));
   }
   // switchSides
   if (isDefaultConn &&
@@ -710,6 +718,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       child: Text(translate('Refresh')),
       onPressed: () => sessionRefreshVideo(sessionId, pi),
       actionId: kShortcutActionRefresh,
+      ocultarNoPainel: true,
     ));
   }
   // record
@@ -776,6 +785,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
                 }
               },
         actionId: kShortcutActionScreenshot,
+        ocultarNoPainel: true,
       ));
     }
   }

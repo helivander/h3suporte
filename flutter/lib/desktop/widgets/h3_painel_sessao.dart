@@ -24,10 +24,17 @@ class H3PainelSessao extends StatelessWidget {
   final String id;
   final FFI ffi;
 
-  /// Menus da sessão (exibição, teclado, comandos…) fornecidos pela barra.
+  /// Comandos rápidos e ações extras fornecidos pela barra.
+  final List<Widget> Function() acoes;
+
+  /// Menus da sessão (exibição, teclado, chat…) fornecidos pela barra.
   final List<Widget> Function() ajustes;
   const H3PainelSessao(
-      {Key? key, required this.id, required this.ffi, required this.ajustes})
+      {Key? key,
+      required this.id,
+      required this.ffi,
+      required this.acoes,
+      required this.ajustes})
       : super(key: key);
 
   @override
@@ -64,7 +71,32 @@ class H3PainelSessao extends StatelessWidget {
     bloco(Icons.keyboard, 'Ctrl+Alt+Del',
         controles[kShortcutActionSendCtrlAltDel]);
     bloco(Icons.lock, 'Bloquear sessão', controles[kShortcutActionInsertLock]);
+    bloco(Icons.restart_alt, 'Reiniciar PC',
+        controles[kShortcutActionRestartRemote]);
     bloco(Icons.refresh, 'Atualizar', controles[kShortcutActionRefresh]);
+    bloco(
+        Icons.photo_camera, 'Captura', controles[kShortcutActionScreenshot]);
+    if (bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
+        (m.permissions['recording'] != false || ffi.recordingModel.start)) {
+      blocos.add(ChangeNotifierProvider.value(
+        value: ffi.recordingModel,
+        child: Consumer<RecordingModel>(
+            builder: (_, r, __) => _bloco(t, Icons.videocam,
+                r.start ? 'Parar gravação' : 'Gravar sessão', r.toggle,
+                r.start)),
+      ));
+    }
+    final telaCheia = stateGlobal.fullscreen.isTrue;
+    bloco(
+        telaCheia ? Icons.fullscreen_exit : Icons.fullscreen,
+        telaCheia ? 'Sair da tela cheia' : 'Tela cheia',
+        () => stateGlobal.setFullscreen(!telaCheia));
+    if (telaCheia && !isMacOS && !isWebDesktop) {
+      bloco(
+          Icons.minimize,
+          'Minimizar',
+          () => WindowController.fromWindowId(stateGlobal.windowId).minimize());
+    }
     // Ações atendidas pelo agente só aparecem se a máquina já souber atendê-las.
     final agente = podeControlar && pi.platformAdditions[kH3Acoes] == true;
     final windows = pi.platform == kPeerPlatformWindows;
@@ -77,8 +109,6 @@ class H3PainelSessao extends StatelessWidget {
         }, oculto);
       }));
     }
-    bloco(
-        Icons.photo_camera, 'Captura', controles[kShortcutActionScreenshot]);
     bloco(Icons.notifications, 'Notificar', () => notificarH3(ffi));
     if (podeControlar &&
         (pi.platform == kPeerPlatformWindows ||
@@ -87,6 +117,12 @@ class H3PainelSessao extends StatelessWidget {
     }
     if (podeControlar) {
       bloco(Icons.integration_instructions, 'Script', () => scriptH3(ffi));
+    }
+    if (podeControlar && pi.platform == kPeerPlatformWindows) {
+      bloco(Icons.monitor_heart, 'Tarefas',
+          () => rodar(const H3Comando.executar('Tarefas', 'taskmgr')));
+      bloco(Icons.terminal, 'PowerShell',
+          () => rodar(const H3Comando.executar('PowerShell', 'powershell')));
     }
     if (podeControlar && m.permissions['clipboard'] != false) {
       bloco(
@@ -99,40 +135,10 @@ class H3PainelSessao extends StatelessWidget {
             () => pedirAcaoH3(ffi, 'trazer-copia'));
       }
     }
-    if (agente) {
-      bloco(Icons.group_add, 'Convidado', () => pedirAcaoH3(ffi, 'convite'));
-    }
-    if (podeControlar && pi.platform == kPeerPlatformWindows) {
-      bloco(Icons.monitor_heart, 'Tarefas',
-          () => rodar(const H3Comando.executar('Tarefas', 'taskmgr')));
-      bloco(Icons.terminal, 'PowerShell',
-          () => rodar(const H3Comando.executar('PowerShell', 'powershell')));
-    }
     bloco(Icons.content_paste_go, 'Digitar cópia',
         controles[kShortcutActionSendClipboardKeystrokes]);
-    if (bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
-        (m.permissions['recording'] != false || ffi.recordingModel.start)) {
-      blocos.add(ChangeNotifierProvider.value(
-        value: ffi.recordingModel,
-        child: Consumer<RecordingModel>(
-            builder: (_, r, __) => _bloco(t, Icons.videocam,
-                r.start ? 'Parar gravação' : 'Gravar sessão', r.toggle,
-                r.start)),
-      ));
-    }
-    bloco(Icons.restart_alt, 'Reiniciar PC',
-        controles[kShortcutActionRestartRemote]);
-
-    final telaCheia = stateGlobal.fullscreen.isTrue;
-    bloco(
-        telaCheia ? Icons.fullscreen_exit : Icons.fullscreen,
-        telaCheia ? 'Sair da tela cheia' : 'Tela cheia',
-        () => stateGlobal.setFullscreen(!telaCheia));
-    if (telaCheia && !isMacOS && !isWebDesktop) {
-      bloco(
-          Icons.minimize,
-          'Minimizar',
-          () => WindowController.fromWindowId(stateGlobal.windowId).minimize());
+    if (agente) {
+      bloco(Icons.group_add, 'Convidado', () => pedirAcaoH3(ffi, 'convite'));
     }
     if (m.isPeerAndroid) {
       bloco(
@@ -174,19 +180,6 @@ class H3PainelSessao extends StatelessWidget {
         Divider(height: 1, color: t.linha),
         Expanded(
           child: ListView(padding: const EdgeInsets.all(14), children: [
-            if (privacidade.isNotEmpty) ...[
-              _titulo(t, 'Sessão'),
-              for (final p in privacidade)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: t.destaque,
-                  title: DefaultTextStyle.merge(
-                      style: TextStyle(color: t.texto, fontSize: 13),
-                      child: p.child),
-                  value: p.value,
-                  onChanged: p.onChanged,
-                ),
-            ],
             _titulo(t, 'Controle remoto'),
             LayoutBuilder(builder: (context, c) {
               final cols = c.maxWidth < 260 ? 2 : 3;
@@ -200,7 +193,22 @@ class H3PainelSessao extends StatelessWidget {
                 children: blocos,
               );
             }),
-            ...travas,
+            const SizedBox(height: 6),
+            ...acoes(),
+            if (privacidade.isNotEmpty || travas.isNotEmpty) ...[
+              _titulo(t, 'Sessão'),
+              for (final p in privacidade)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: t.destaque,
+                  title: DefaultTextStyle.merge(
+                      style: TextStyle(color: t.texto, fontSize: 13),
+                      child: p.child),
+                  value: p.value,
+                  onChanged: p.onChanged,
+                ),
+              ...travas,
+            ],
             _titulo(t, 'Ajustes'),
             ...ajustes(),
             _titulo(t, 'Arquivos'),
@@ -291,7 +299,6 @@ class H3PainelSessao extends StatelessWidget {
 
     final separado = m.pi.platformAdditions[kH3TravaSeparada] == true;
     return [
-      const SizedBox(height: 6),
       if (separado) ...[
         chave(
             Icons.keyboard,

@@ -790,6 +790,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                   child: H3PainelSessao(
                       id: widget.id,
                       ffi: widget.ffi,
+                      acoes: () => _acoesMenuLateral(context),
                       ajustes: () => _ajustesMenuLateral(context)),
                 ),
               ),
@@ -834,7 +835,15 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     );
   }
 
-  /// Os mesmos menus da barra, desenhados como linhas dentro do painel.
+  /// Comandos e ações secundárias exibidos na seção de controle remoto.
+  List<Widget> _acoesMenuLateral(BuildContext context) {
+    return [
+      _QuickCommandsMenu(id: widget.id, ffi: widget.ffi),
+      _ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state),
+    ].map<Widget>((menu) => _MenuEmLinha(child: menu)).toList();
+  }
+
+  /// Menus de tela, entrada e comunicação desenhados como linhas no painel.
   List<Widget> _ajustesMenuLateral(BuildContext context) {
     final privacidade = PrivacyModeState.find(widget.id);
     final variosMonitores = (privacidade.isEmpty ||
@@ -853,8 +862,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
           state: widget.state,
           setFullscreen: _setFullscreen),
       _KeyboardMenu(id: widget.id, ffi: widget.ffi),
-      _QuickCommandsMenu(id: widget.id, ffi: widget.ffi),
-      _ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state),
       _ChatMenu(id: widget.id, ffi: widget.ffi),
       if (!isWeb) _VoiceCallMenu(id: widget.id, ffi: widget.ffi),
     ].map<Widget>((menu) => _MenuEmLinha(child: menu)).toList();
@@ -1423,15 +1430,31 @@ class _ControlMenu extends StatelessWidget {
       {Key? key, required this.id, required this.ffi, required this.state})
       : super(key: key);
 
+  List<TTextMenu> _itens(BuildContext context) {
+    final todos = toolbarControls(context, id, ffi);
+    if (!_MenuEmLinha.ativo(context)) return todos;
+    final filtrados = todos.where((e) => !e.ocultarNoPainel).toList();
+    // Evita divisores soltos no início, fim ou repetidos após filtrar.
+    final limpos = <TTextMenu>[];
+    for (final item in filtrados) {
+      if (item.divider && (limpos.isEmpty || limpos.last.divider)) continue;
+      limpos.add(item);
+    }
+    if (limpos.isNotEmpty && limpos.last.divider) limpos.removeLast();
+    return limpos;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final itens = _itens(context);
+    if (itens.isEmpty) return const Offstage();
     return _IconSubmenuButton(
         tooltip: 'Control Actions',
         svg: "assets/actions.svg",
         color: _ToolbarTheme.blueColor(context),
         hoverColor: _ToolbarTheme.hoverBlueColor(context),
         ffi: ffi,
-        menuChildrenGetter: (_) => toolbarControls(context, id, ffi).map((e) {
+        menuChildrenGetter: (_) => _itens(context).map((e) {
               if (e.divider) {
                 return Divider();
               } else {
@@ -1891,9 +1914,10 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         Divider(),
         toggles(),
       ];
-      // privacy mode
+      // No painel lateral, o modo privacidade já fica na seção Sessão.
       final privacyModeState = PrivacyModeState.find(id);
-      if (ffi.connType == ConnType.defaultConn &&
+      if (!_MenuEmLinha.ativo(context) &&
+          ffi.connType == ConnType.defaultConn &&
           (pi.features.privacyMode || privacyModeState.isNotEmpty) &&
           (ffiModel.keyboard || privacyModeState.isNotEmpty)) {
         final privacyModeList =
@@ -2989,7 +3013,18 @@ class _QuickCommandsMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final ffiModel = Provider.of<FfiModel>(context);
     if (!ffiModel.keyboard || ffiModel.viewOnly) return const Offstage();
-    final grupos = comandosRapidosPara(ffiModel.pi.platform);
+    final noPainel = _MenuEmLinha.ativo(context);
+    final grupos = [
+      for (final g in comandosRapidosPara(ffiModel.pi.platform))
+        H3GrupoComandos(g.titulo, [
+          for (final c in g.comandos)
+            // Ctrl+Alt+Del e Bloquear já têm botões diretos no painel lateral.
+            if (!noPainel ||
+                (c.tipo != H3TipoComando.ctrlAltDel &&
+                    c.tipo != H3TipoComando.bloquear))
+              c,
+        ])
+    ].where((g) => g.comandos.isNotEmpty).toList();
     if (grupos.isEmpty) return const Offstage();
     return _IconSubmenuButton(
         tooltip: 'Comandos rápidos',
