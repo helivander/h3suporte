@@ -1,0 +1,23 @@
+name: Reexecutar falhas passageiras
+
+# H3: falta de máquina macOS no GitHub e downloads que falham no Gradle derrubam o lançamento e impedem a
+# assinatura da atualização. Reexecuta só o que falhou, até a 3ª tentativa.
+on:
+  workflow_run:
+    workflows: ["Release (build + publish)"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  reexecutar:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3 }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reexecutar jobs que falharam
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: gh run rerun "$RUN" --failed -R "$REPO"

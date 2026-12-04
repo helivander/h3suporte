@@ -367,6 +367,14 @@ jobs:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: ${{ inputs.upload-artifact }}
 
+      - name: Ocultar avisos de compilação nas anotações
+        # run-vcpkg deixa os problem matchers ligados e cada aviso do compilador vira anotação.
+        shell: bash
+        run: |
+          for dono in clang cmake gcc msvc msvc-line msvc-linecol; do
+            echo "::remove-matcher owner=$dono::"
+          done
+
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         if: ${{ !inputs.upload-artifact }}
@@ -737,6 +745,14 @@ jobs:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: ${{ inputs.upload-artifact }}
 
+      - name: Ocultar avisos de compilação nas anotações
+        # run-vcpkg deixa os problem matchers ligados e cada aviso do compilador vira anotação.
+        shell: bash
+        run: |
+          for dono in clang cmake gcc msvc msvc-line msvc-linecol; do
+            echo "::remove-matcher owner=$dono::"
+          done
+
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         if: ${{ !inputs.upload-artifact }}
@@ -957,6 +973,14 @@ jobs:
         with:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: ${{ inputs.upload-artifact }}
+
+      - name: Ocultar avisos de compilação nas anotações
+        # run-vcpkg deixa os problem matchers ligados e cada aviso do compilador vira anotação.
+        shell: bash
+        run: |
+          for dono in clang cmake gcc msvc msvc-line msvc-linecol; do
+            echo "::remove-matcher owner=$dono::"
+          done
 
       - name: Install vcpkg dependencies
         run: |
@@ -1225,6 +1249,14 @@ jobs:
         with:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: ${{ inputs.upload-artifact }}
+
+      - name: Ocultar avisos de compilação nas anotações
+        # run-vcpkg deixa os problem matchers ligados e cada aviso do compilador vira anotação.
+        shell: bash
+        run: |
+          for dono in clang cmake gcc msvc msvc-line msvc-linecol; do
+            echo "::remove-matcher owner=$dono::"
+          done
 
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
@@ -1777,6 +1809,14 @@ jobs:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: ${{ inputs.upload-artifact }}
 
+      - name: Ocultar avisos de compilação nas anotações
+        # run-vcpkg deixa os problem matchers ligados e cada aviso do compilador vira anotação.
+        shell: bash
+        run: |
+          for dono in clang cmake gcc msvc msvc-line msvc-linecol; do
+            echo "::remove-matcher owner=$dono::"
+          done
+
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         if: ${{ !inputs.upload-artifact }}
@@ -2273,6 +2313,15 @@ jobs:
           vcpkgDirectory: /opt/artifacts/vcpkg
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: ${{ inputs.upload-artifact }}
+
+      - name: Ocultar avisos de compilação nas anotações
+        # run-vcpkg deixa os problem matchers ligados e cada aviso do compilador vira anotação.
+        if: matrix.job.arch == 'x86_64' || env.UPLOAD_ARTIFACT == 'true'
+        shell: bash
+        run: |
+          for dono in clang cmake gcc msvc msvc-line msvc-linecol; do
+            echo "::remove-matcher owner=$dono::"
+          done
 
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
