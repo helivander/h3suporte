@@ -35,26 +35,17 @@ on:
 
 env:
   SCITER_RUST_VERSION: "1.75" # https://github.com/rustdesk/rustdesk/discussions/7503, also 1.78 has ABI change which causes our sciter version not working, https://blog.rust-lang.org/2024/03/30/i128-layout-update.html
-  RUST_VERSION: "1.75" # sciter failed on m1 with 1.78 because of https://blog.rust-lang.org/2024/03/30/i128-layout-update.html
+  RUST_VERSION: "1.81" # H3: apps Flutter. O que usa Sciter fica no SCITER_RUST_VERSION.
   MAC_RUST_VERSION: "1.81" # 1.81 is requred for macos, because of https://github.com/yury/cidre requires 1.81
   CARGO_NDK_VERSION: "3.1.2"
   SCITER_ARMV7_CMAKE_VERSION: "3.29.7"
   SCITER_NASM_DEBVERSION: "2.15.05-1"
   LLVM_VERSION: "15.0.6"
-  # The builds below hold pub packages to flutter/pubspec.lock (`flutter pub get --enforce-lockfile`),
-  # the 3.44 ones through .github/patches/flutter_3.44_pubspec.lock.diff. A Flutter release whose SDK
-  # pins other package versions fails that check until the lock or the diff is regenerated with it.
-  FLUTTER_VERSION: "3.24.5"
-  ANDROID_FLUTTER_VERSION: "3.24.5"
-  # Windows arm64 only: the first stable Flutter to ship a native arm64 Windows Dart SDK +
-  # engine is 3.44. Every other platform except macOS arm64 (below) stays on FLUTTER_VERSION
-  # (3.24.5) until Windows 7 support is restored after the upstream-wide Flutter bump. The 3.44
-  # jobs patch the few 3.44-only source/pubspec changes on the fly (see "Patch RustDesk sources
-  # for Flutter 3.44").
+  # The builds below hold pub packages to flutter/pubspec.lock (`flutter pub get --enforce-lockfile`).
+  # H3: todas as plataformas em 3.44.9; os ajustes do 3.44 já estão no código.
+  FLUTTER_VERSION: "3.44.9"
+  ANDROID_FLUTTER_VERSION: "3.44.9"
   FLUTTER_WINDOWS_ARM_VERSION: "3.44.9"
-  # macOS arm64 only: 3.24.5's engine crashes in attributedSubstringForProposedRange
-  # (https://github.com/rustdesk/rustdesk/issues/16817, https://github.com/flutter/flutter/issues/153157).
-  # x86_64 stays on FLUTTER_VERSION: 3.44's FlutterMacOS needs macOS 10.15 there, and it targets 10.14.
   FLUTTER_MACOS_ARM_VERSION: "3.44.9"
   # linux riscv64: the same 3.44 release as the arm64 builds and the 3.44 bridge. Flutter publishes
   # no riscv64 engine; rustdesk-org/flutter-engine builds one per engine version (meta-flutter's
@@ -334,7 +325,8 @@ jobs:
       # x64 only: arm64 uses the stock native arm64 Windows engine, and the rustdesk/engine
       # windows-x64-release.zip is built for the 3.24-era x64 engine (matches FLUTTER_VERSION).
       - name: Replace engine with rustdesk custom flutter engine
-        if: ${{ matrix.job.arch == 'x86_64' }}
+        # H3: o motor próprio só existe para o Flutter 3.24.
+        if: false
         run: |
           flutter doctor -v
           flutter precache --windows
@@ -356,15 +348,6 @@ jobs:
             git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
           fi
 
-      - name: Patch RustDesk sources for Flutter 3.44 (arm64)
-        # arm64 is on Flutter 3.44 (as is macOS arm64); apply its source/pubspec deltas on the fly
-        # (shared with the macOS arm64 build and the 3.44 bridge job) so the committed sources
-        # stay on Flutter 3.24.5.
-        # The script also patches pubspec.lock for the bumped deps.
-        if: ${{ matrix.job.arch == 'aarch64' }}
-        shell: bash
-        run: bash .github/patches/apply_flutter_3.44_source_patches.sh
-
       - name: Get Flutter packages (lockfile enforced)
         # `flutter pub get`, not `flutter packages pub get`: that one only forwards to `dart pub`.
         working-directory: flutter
@@ -373,7 +356,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
         with:
-          toolchain: ${{ env.SCITER_RUST_VERSION }}
+          toolchain: ${{ env.RUST_VERSION }}
           targets: ${{ matrix.job.target }}
           components: "rustfmt"
 
@@ -1185,10 +1168,9 @@ jobs:
           channel: "stable"
           flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_MACOS_ARM_VERSION || env.FLUTTER_VERSION }}
 
-      - name: Keep CocoaPods for Flutter 3.44 (arm64)
+      - name: Keep CocoaPods for Flutter 3.44
         # 3.44 turns on Swift Package Manager by default, which would migrate Runner.xcodeproj and
         # move some plugins off CocoaPods; every plugin still ships a podspec.
-        if: ${{ matrix.job.arch == 'aarch64' }}
         run: flutter config --no-enable-swift-package-manager
 
       - name: Patch flutter
@@ -1207,15 +1189,6 @@ jobs:
           # https://github.com/flutter/flutter/issues/133533
           sed -i -e 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' ../packages/flutter/lib/src/scheduler/binding.dart
           grep -n '_setFramesEnabledState(false);' ../packages/flutter/lib/src/scheduler/binding.dart
-
-      - name: Patch RustDesk sources for Flutter 3.44 (arm64)
-        # The script uses GNU `sed -i`, which macOS's BSD sed rejects.
-        if: ${{ matrix.job.arch == 'aarch64' }}
-        shell: bash
-        run: |
-          brew install gnu-sed
-          export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
-          bash .github/patches/apply_flutter_3.44_source_patches.sh
 
       - name: Get Flutter packages (lockfile enforced)
         working-directory: flutter
@@ -2195,14 +2168,6 @@ jobs:
               deb_arch: amd64,
               vcpkg-triplet: x64-linux,
             }
-          - {
-              arch: aarch64,
-              target: aarch64-unknown-linux-gnu,
-              distro: ubuntu18.04,
-              on: ubuntu-22.04-arm,
-              deb_arch: arm64,
-              vcpkg-triplet: arm64-linux,
-            }
           # H3 Suporte: cliente (só recebe acesso), como o do Windows.
           - {
               arch: x86_64,
@@ -2211,16 +2176,6 @@ jobs:
               on: ubuntu-22.04,
               deb_arch: amd64,
               vcpkg-triplet: x64-linux,
-              conn-type: "incoming",
-              name-suffix: "-cliente",
-            }
-          - {
-              arch: aarch64,
-              target: aarch64-unknown-linux-gnu,
-              distro: ubuntu18.04,
-              on: ubuntu-22.04-arm,
-              deb_arch: arm64,
-              vcpkg-triplet: arm64-linux,
               conn-type: "incoming",
               name-suffix: "-cliente",
             }
@@ -2424,7 +2379,7 @@ jobs:
             wget -O rust.tar.gz https://static.rust-lang.org/dist/rust-${{env.RUST_TOOLCHAIN_VERSION}}-${{ matrix.job.target }}.tar.gz
             # From static.rust-lang.org/dist/channel-rust-<version>.toml; a new Rust version or target needs its line.
             case rust-${{env.RUST_TOOLCHAIN_VERSION}}-${{ matrix.job.target }} in
-              rust-1.75.0-x86_64-unknown-linux-gnu) RUST_SHA256=473978b6f8ff216389f9e89315211c6b683cf95a966196e7914b46e8cf0d74f6 ;;
+              rust-1.81.0-x86_64-unknown-linux-gnu) RUST_SHA256=4ca7c24e573dae2f382d8d266babfddc307155e1a0a4025f3bc11db58a6cab3e ;;
               rust-1.75.0-aarch64-unknown-linux-gnu) RUST_SHA256=30828cd904fcfb47f1ac43627c7033c903889ea4aca538f53dcafbb3744a9a73 ;;
             esac
             echo "${RUST_SHA256:?no pinned SHA-256 for this Rust tarball}  rust.tar.gz" | sha256sum -c - || exit 1
@@ -2474,7 +2429,7 @@ jobs:
             wget https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${{ env.FLUTTER_VERSION }}-stable.tar.xz
             # From flutter_infra_release/releases/releases_linux.json; a new FLUTTER_VERSION needs its line.
             case ${{ env.FLUTTER_VERSION }} in
-              3.24.5) FLUTTER_SHA256=a7c82f551a9eae018e078f6bb186171e5a77920d35a3d75a61d9a593d0a9e4ae ;;
+              3.44.9) FLUTTER_SHA256=a9120fa4a01048bdef438ddc3a2d4b7389662ea98a95db86eeaf10382bc4efcb ;;
             esac
             echo "${FLUTTER_SHA256:?no pinned SHA-256 for this Flutter tarball}  flutter_linux_${{ env.FLUTTER_VERSION }}-stable.tar.xz" | sha256sum -c - || exit 1
             tar xf flutter_linux_${{ env.FLUTTER_VERSION }}-stable.tar.xz
@@ -2900,7 +2855,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash .github/patches/apply_flutter_3.44_source_patches.sh
           (cd flutter && "$FLUTTER_ROOT/bin/flutter" pub get --enforce-lockfile)
           sed -i "s|flutter build linux --release|flutter build linux --release --target-platform linux-riscv64 --target-sysroot /|" build.py
           sed -i "s|x64/release|riscv64/release|g" build.py
@@ -3235,7 +3189,6 @@ jobs:
       matrix:
         job:
           - { target: x86_64-unknown-linux-gnu, arch: x86_64 }
-          - { target: aarch64-unknown-linux-gnu, arch: aarch64 }
     steps:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -3303,14 +3256,6 @@ jobs:
               on: ubuntu-22.04,
               arch: x86_64,
               suffix: "-sciter",
-            }
-          - {
-              target: aarch64-unknown-linux-gnu,
-              # try out newer flatpak since error of "error: Nothing matches org.freedesktop.Platform in remote flathub"
-              distro: ubuntu22.04,
-              on: ubuntu-22.04-arm,
-              arch: aarch64,
-              suffix: "",
             }
     steps:
       - name: Checkout source code
