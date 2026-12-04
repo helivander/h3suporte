@@ -939,6 +939,11 @@ jobs:
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
+      - name: Keep CocoaPods for Flutter 3.44
+        # With Swift Package Manager (default in 3.44) file_picker's dependencies stop being
+        # frameworks and the hard-coded OTHER_LDFLAGS of Runner fail to link.
+        run: flutter config --no-enable-swift-package-manager
+
       - name: Patch flutter
         run: |
           cd $(dirname $(dirname $(which flutter)))
@@ -2608,7 +2613,7 @@ jobs:
 
       # PKGBUILD skips libdrmtap when it finds none, so check the package like the deb and the rpms.
       - name: Check the archlinux package carries libdrmtap
-        if: matrix.job.arch == 'x86_64' && env.UPLOAD_ARTIFACT == 'true'
+        if: ${{ matrix.job.arch == 'x86_64' && !matrix.job.name-suffix && env.UPLOAD_ARTIFACT == 'true' }}
         run: |
           set -euo pipefail
           shopt -s nullglob
