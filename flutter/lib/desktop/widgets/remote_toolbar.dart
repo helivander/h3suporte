@@ -847,6 +847,20 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         final podeEnviarArquivo =
             m.keyboard && !m.viewOnly && m.permissions['file'] != false;
 
+        // Cada botão é um MenuBar: com fundo próprio, o retângulo dele aparece
+        // sobre a barra e quebra o arredondamento das pontas.
+        final semFundo = themeData().copyWith(
+          menuBarTheme: const MenuBarThemeData(
+            style: MenuStyle(
+              padding: MaterialStatePropertyAll(EdgeInsets.zero),
+              elevation: MaterialStatePropertyAll(0),
+              backgroundColor: MaterialStatePropertyAll(Colors.transparent),
+              shadowColor: MaterialStatePropertyAll(Colors.transparent),
+              surfaceTintColor: MaterialStatePropertyAll(Colors.transparent),
+            ),
+          ),
+        );
+
         return Align(
           alignment: Alignment.topCenter,
           child: Padding(
@@ -858,7 +872,9 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
               borderRadius: raio,
               child: _ToolbarTheme.borderWrapper(
                 context,
-                Row(
+                Theme(
+                  data: semFundo,
+                  child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox(width: _ToolbarTheme.buttonHMargin),
@@ -959,6 +975,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                     ),
                     SizedBox(width: _ToolbarTheme.buttonHMargin),
                   ],
+                ),
                 ),
                 raio,
               ),
