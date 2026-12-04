@@ -914,8 +914,12 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                     if (kH3IaBuild && !isWeb)
                       _IconMenuButton(
                         tooltip: 'Assistente IA',
-                        icon: const Icon(Icons.smart_toy_outlined,
-                            color: Colors.white, size: 18),
+                        icon: SizedBox(
+                          width: _ToolbarTheme.buttonSize,
+                          height: _ToolbarTheme.buttonSize,
+                          child: const Icon(Icons.smart_toy_outlined,
+                              color: Colors.white, size: 18),
+                        ),
                         color: corBotao,
                         hoverColor: corHover,
                         onPressed: widget.ffi.aiAgentModel.togglePanel,
@@ -928,10 +932,14 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                     ),
                     _IconMenuButton(
                       tooltip: 'Menu da sessão',
-                      icon: const Icon(Icons.menu_rounded,
-                          color: Colors.white, size: 18),
-                      color: t.painel2,
-                      hoverColor: t.linha2,
+                      icon: SizedBox(
+                        width: _ToolbarTheme.buttonSize,
+                        height: _ToolbarTheme.buttonSize,
+                        child: const Icon(Icons.menu_rounded,
+                            color: Colors.white, size: 18),
+                      ),
+                      color: corBotao,
+                      hoverColor: corHover,
                       onPressed: () => widget.ffi.h3PainelAberto.value =
                           !widget.ffi.h3PainelAberto.value,
                     ),
