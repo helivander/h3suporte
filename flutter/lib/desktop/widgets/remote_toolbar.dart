@@ -812,6 +812,9 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   /// arquivos, chat, IA e atalho único para o menu completo).
   Widget _buildBarraSuperior(BuildContext context) {
     final t = H3Tokens.of(context);
+    // No tema claro o painel é branco puro, forte demais sobre a tela remota.
+    final fundoBarra =
+        Theme.of(context).brightness == Brightness.dark ? t.painel : t.linha;
     return StatefulBuilder(
       builder: (context, atualizar) {
         if (_barraSuperiorRecolhida) {
@@ -821,7 +824,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
             child: Tooltip(
               message: 'Mostrar barra rápida',
               child: Material(
-                color: t.painel.withOpacity(0.92),
+                color: fundoBarra.withOpacity(0.92),
                 elevation: 4,
                 shape: RoundedRectangleBorder(
                     borderRadius: raio, side: BorderSide(color: t.linha2)),
@@ -866,7 +869,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
           child: Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Material(
-              color: t.painel.withOpacity(0.94),
+              color: fundoBarra.withOpacity(0.94),
               elevation: _ToolbarTheme.elevation,
               shadowColor: MyTheme.color(context).shadow,
               borderRadius: raio,
