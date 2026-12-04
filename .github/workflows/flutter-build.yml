@@ -2546,9 +2546,9 @@ jobs:
           # Resolve by glob, not from env.VERSION: build.py names the deb from Cargo.toml, so a
           # hardcoded name fails with a bare exit 1 the first time those two drift.
           shopt -s nullglob
-          debs=(rustdesk-*-${{ matrix.job.arch }}.deb)
+          debs=(rustdesk-*-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.deb)
           if [ "${#debs[@]}" -ne 1 ]; then
-            echo "::error::expected one rustdesk-*-${{ matrix.job.arch }}.deb, found ${#debs[@]}: ${debs[*]-none}"
+            echo "::error::expected one rustdesk-*-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.deb, found ${#debs[@]}: ${debs[*]-none}"
             exit 1
           fi
           deb="${debs[0]}"
