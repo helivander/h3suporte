@@ -902,7 +902,8 @@ jobs:
             ./SignOutput/${{ env.PKG_NAME }}-*.exe
 
   build-rustdesk-ios:
-    if: ${{ inputs.upload-artifact }}
+    # H3: o iOS não é distribuído; uma falha nele impediria a assinatura da atualização.
+    if: false
     name: build rustdesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -2184,6 +2185,18 @@ jobs:
               conn-type: "incoming",
               name-suffix: "-cliente",
             }
+          # H3 Suporte: agente com IA; fica só como artefato do workflow (docs/versoes-agente.md).
+          - {
+              arch: x86_64,
+              target: x86_64-unknown-linux-gnu,
+              distro: ubuntu18.04,
+              on: ubuntu-22.04,
+              deb_arch: amd64,
+              vcpkg-triplet: x64-linux,
+              conn-type: "",
+              name-suffix: "-ia",
+              ia: "true",
+            }
     steps:
       - name: Export GitHub Actions cache environment variables
         if: ${{ !inputs.upload-artifact }}
@@ -2403,6 +2416,7 @@ jobs:
             export VCPKG_ROOT=/opt/artifacts/vcpkg
             # H3 Suporte: vazio no agente; "incoming" no cliente (só recebe acesso).
             export CONN_TYPE="${{ matrix.job.conn-type }}"
+            export H3_IA="${{ matrix.job.ia }}"
             # use the .so built on the runner; build.py checks it is the pinned checkout
             export DRMTAP_PREBUILT_DIR=/workspace/third_party/libdrmtap/build-pkg
             if [[ "${{ matrix.job.arch }}" == "aarch64" ]]; then
@@ -2574,7 +2588,7 @@ jobs:
         shell: bash
 
       - name: Publish debian/rpm package
-        if: env.UPLOAD_ARTIFACT == 'true'
+        if: matrix.job.ia != 'true' && env.UPLOAD_ARTIFACT == 'true'
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
         with:
           prerelease: true
@@ -2585,9 +2599,29 @@ jobs:
 
       # x86_64 also uploads on a PR (upload-artifact false), where it is the only way to get at the
       # deb that was just built.
+      - name: Rename AI installers
+        if: matrix.job.ia == 'true' && env.UPLOAD_ARTIFACT == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in rustdesk-*-ia.deb rustdesk-*-ia.rpm; do
+            sudo mv "$f" "h3suporte${f#rustdesk}"
+          done
+
+      - name: Upload AI installers
+        if: matrix.job.ia == 'true' && env.UPLOAD_ARTIFACT == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: h3suporte-ia-linux-${{ matrix.job.arch }}
+          path: |
+            h3suporte-*-ia.deb
+            h3suporte-*-ia.rpm
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Upload deb
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: env.UPLOAD_ARTIFACT == 'true' || matrix.job.arch == 'x86_64'
+        if: matrix.job.ia != 'true' && (env.UPLOAD_ARTIFACT == 'true' || matrix.job.arch == 'x86_64')
         with:
           name: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.deb
           path: rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.name-suffix }}.deb

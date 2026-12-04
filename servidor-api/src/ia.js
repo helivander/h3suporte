@@ -8,8 +8,8 @@ import { inflateRawSync } from "node:zlib";
 
 const SUCESSO_MS = 10 * 60_000;
 const FALHA_MS = 60_000;
-const ARTEFATO = /^h3suporte-ia-(windows|macos)-([a-z0-9_]+)$/;
-const INSTALADOR_IA = /^h3suporte-.+-ia\.(exe|msi|dmg|pkg)$/i;
+const ARTEFATO = /^h3suporte-ia-(windows|macos|linux)-([a-z0-9_]+)$/;
+const INSTALADOR_IA = /^h3suporte-.+-ia\.(exe|msi|dmg|pkg|deb|rpm)$/i;
 const VERSAO = /^h3suporte-(\d+\.\d+\.\d+)/;
 const LIMITE_ARQUIVO = 600 * 1024 * 1024;
 

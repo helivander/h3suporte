@@ -1,6 +1,6 @@
 # Versões do agente: sem IA e com IA
 
-O H3 Suporte tem **duas versões do app de acesso (Windows e macOS)**. A diferença é só o assistente de IA da sessão remota
+O H3 Suporte tem **duas versões do app de acesso (Windows, macOS e Linux x86_64)**. No Linux, a com IA sai como `-x86_64-ia.deb` e `.rpm`, no artefato `h3suporte-ia-linux-x86_64`. A diferença é só o assistente de IA da sessão remota
 ([docs/ai-assistant.md](ai-assistant.md)).
 
 | | **Sem IA** (padrão, vai para os clientes) | **Com IA** (só administrador do sistema) |
@@ -63,7 +63,7 @@ O código da Central (portal e painel do administrador) fica fora deste reposit�
   build tem `H3_IA=true`, o que cobre o aviso, a atualização automática do Windows e a do serviço do Mac). A cada
   versão nova o administrador reinstala o `-ia` pelo artefato do workflow.
 - Quem já tem o instalador `-ia` pode repassá-lo: a restrição vale para a distribuição, não para o arquivo.
-- Só Windows x64 e macOS (Intel e Apple Silicon) geram a versão com IA; Linux e Android não.
+- Só Windows x64, macOS (Intel e Apple Silicon) e Linux x86_64 geram a versão com IA; Android não.
 - Cada entrada `-ia` refaz o build inteiro (cerca de uma hora por arquitetura): o macOS ganhou dois builds
   e o do Windows ganhou mais um: são 3 builds a mais por lançamento.
 - Não testei o build `-ia` no CI nem uma sessão real; só a análise do Dart, a sintaxe do YAML e do `build.py`, e a
