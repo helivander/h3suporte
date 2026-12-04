@@ -110,9 +110,6 @@ class _H3PermissoesState extends State<H3Permissoes> {
           'O acesso remoto funciona melhor fora do Wayland.',
           !bind.mainCurrentIsWayland(),
           acao: ''));
-      r.add(_Perm(Icons.security_outlined, 'SELinux',
-          'Em modo restrito, pode bloquear o serviço.', !bind.isSelinuxEnforcing(),
-          acao: ''));
     }
     return r;
   }
