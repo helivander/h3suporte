@@ -731,7 +731,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
                     selo(d.codecFormat!, t.apagado),
                   if (m.viewOnly) selo('Somente leitura', t.aviso),
                   if (rec.start) selo('Gravando', t.perigo),
-                  if (privativo) selo('Privacidade ativa', t.destaque),
+                  if (privativo.isNotEmpty) selo('Privacidade ativa', t.destaque),
                   if (fundoOculto) selo('Fundo oculto', t.destaque),
                   if (travaTudo || travaTeclado || travaMouse)
                     selo('Entrada travada', t.aviso),

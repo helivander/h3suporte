@@ -1299,6 +1299,14 @@ jobs:
           cargo -V
           rustc -V
 
+      # H3: os Macs Intel passam de 2 h e seguram o lançamento; com LTO completo e 1 unidade de geração,
+      # só o Rust levava 78 min.
+      - name: Compilação mais rápida no Mac Intel
+        if: ${{ matrix.job.arch == 'x86_64' }}
+        run: |
+          echo "CARGO_PROFILE_RELEASE_LTO=thin" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
+
       - name: Build rustdesk
         env:
           CONN_TYPE: ${{ matrix.job.conn-type }}
