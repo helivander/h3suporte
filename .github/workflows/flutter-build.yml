@@ -1299,6 +1299,10 @@ jobs:
           cargo -V
           rustc -V
 
+      # H3: sem a tabela de símbolos, o log "Got signal" do app atribui a falha à função errada.
+      - name: Manter nomes das funções no Mac
+        run: echo "CARGO_PROFILE_RELEASE_STRIP=debuginfo" >> "$GITHUB_ENV"
+
       # H3: os Macs Intel passam de 2 h e seguram o lançamento; com LTO completo e 1 unidade de geração,
       # só o Rust levava 78 min.
       - name: Compilação mais rápida no Mac Intel
