@@ -2055,7 +2055,10 @@ impl Connection {
             target_os = "linux",
             all(target_os = "macos", feature = "unix-file-copy-paste")
         ))]
-        platform_additions.insert("h3_acoes".into(), json!(true));
+        {
+            platform_additions.insert("h3_acoes".into(), json!(true));
+            platform_additions.insert("h3_diagnostico".into(), json!(true));
+        }
         #[cfg(target_os = "linux")]
         {
             if crate::platform::current_is_wayland() {
@@ -2504,6 +2507,10 @@ impl Connection {
         } else {
             match nome.as_str() {
                 "convite" => h3_acoes::convite(),
+                "diagnostico" => match tokio::task::spawn_blocking(h3_acoes::diagnostico).await {
+                    Ok(r) => r,
+                    Err(e) => Err(format!("Não foi possível coletar o diagnóstico: {e}")),
+                },
                 #[cfg(any(target_os = "windows", target_os = "linux"))]
                 "ocultar-fundo" => {
                     let mut fundo = WALLPAPER_REMOVER.lock().unwrap();
