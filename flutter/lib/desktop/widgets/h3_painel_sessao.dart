@@ -227,6 +227,11 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     if (podeControlar) {
       acao(Icons.integration_instructions, 'Executar script',
           'Digita comandos no terminal remoto', () => scriptH3(ffi));
+      acao(
+          Icons.health_and_safety_outlined,
+          'Diagnóstico rápido',
+          'Exibe CPU, RAM, disco e rede em 1 clique',
+          () => _diagnosticoRapido(pi.platform));
     }
     if (podeControlar && pi.platform == kPeerPlatformWindows) {
       acao(
@@ -551,6 +556,21 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
             'block-input',
             'unblock-input'),
     ];
+  }
+
+  void _diagnosticoRapido(String plataforma) {
+    final comando = plataforma == kPeerPlatformWindows
+        ? r'powershell -NoExit -Command "Write-Host \"=== H3 DIAGNOSTICO ===\" -ForegroundColor Cyan; '
+            r'Get-CimInstance Win32_OperatingSystem | Select-Object CSName,Caption,@{N=\"RAM_Livre_GB\";E={[math]::Round($_.FreePhysicalMemory/1MB,2)}},@{N=\"RAM_Total_GB\";E={[math]::Round($_.TotalVisibleMemorySize/1MB,2)}} | Format-List; '
+            r'Get-PSDrive -PSProvider FileSystem | Select-Object Name,@{N=\"Livre_GB\";E={[math]::Round($_.Free/1GB,2)}},@{N=\"Usado_GB\";E={[math]::Round($_.Used/1GB,2)}} | Format-Table -AutoSize; '
+            r'Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -ne \"127.0.0.1\"} | Select-Object InterfaceAlias,IPAddress | Format-Table -AutoSize"'
+        : 'uname -a; uptime; df -h /; ifconfig || ip -brief a';
+    if (plataforma == kPeerPlatformWindows) {
+      executarComandoRapido(ffi.sessionId,
+          H3Comando.executar('Diagnóstico rápido', comando), plataforma);
+    } else {
+      executarScript(ffi.sessionId, comando, plataforma);
+    }
   }
 
   void _abrirSite(void Function(H3Comando) rodar) {

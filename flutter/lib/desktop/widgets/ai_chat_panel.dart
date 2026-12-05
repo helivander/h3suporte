@@ -206,6 +206,17 @@ class _AiChatPanelState extends State<AiChatPanel> {
         ])),
         Obx(() => _headerButton(
             t,
+            'Copiar resumo',
+            Icons.copy_all_rounded,
+            model.entries.isNotEmpty
+                ? () {
+                    Clipboard.setData(
+                        ClipboardData(text: model.exportSummary()));
+                    showToast('Resumo copiado para a área de transferência');
+                  }
+                : null)),
+        Obx(() => _headerButton(
+            t,
             translate('Clear'),
             Icons.delete_outline,
             model.status.value == AiAgentStatus.idle ? model.clear : null)),
@@ -390,25 +401,57 @@ class _AiChatPanelState extends State<AiChatPanel> {
                   ]))
           : const SizedBox.shrink()),
       Divider(height: 1, color: t.linha),
-      Obx(() => Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      Obx(() {
+        final assistido = model.confirmEach.value;
+        Widget modo(bool valor, IconData icone, String rotulo) {
+          final ativo = assistido == valor;
+          return Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => model.setConfirmEach(valor),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: ativo ? t.painel2 : Colors.transparent,
+                  border: Border.all(
+                      color: ativo ? t.destaque.withOpacity(0.7) : Colors.transparent),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icone,
+                          size: 14, color: ativo ? t.destaque : t.apagado),
+                      const SizedBox(width: 5),
+                      Text(rotulo,
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight:
+                                  ativo ? FontWeight.w700 : FontWeight.w500,
+                              color: ativo ? t.texto : t.apagado)),
+                    ]),
+              ),
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: t.fundo,
+              border: Border.all(color: t.linha2),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Row(children: [
-              Expanded(
-                  child: Text(translate('Confirm each action'),
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: t.texto))),
-              Switch(
-                  value: model.confirmEach.value,
-                  activeColor: t.destaqueTinta,
-                  activeTrackColor: t.destaque,
-                  inactiveTrackColor: t.linha2,
-                  inactiveThumbColor: t.apagado,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onChanged: (v) => model.confirmEach.value = v),
+              modo(true, Icons.verified_user_outlined, 'Assistido (confirmar)'),
+              modo(false, Icons.bolt_rounded, 'Autônomo (ágil)'),
             ]),
-          )),
+          ),
+        );
+      }),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -435,17 +478,49 @@ class _AiChatPanelState extends State<AiChatPanel> {
   }
 
   static const _atalhosRapidos = [
-    'Verificar espaço em disco',
-    'Abrir Gerenciador de Tarefas',
-    'Ver IP e rede',
-    'Limpar arquivos temporários',
+    (
+      icone: Icons.health_and_safety_outlined,
+      titulo: 'Raio-X do PC (CPU/RAM/Disco)',
+      prompt:
+          'Faça um raio-X rápido deste computador: verifique uso de CPU, memória RAM, espaço livre em disco e resuma o estado em tópicos curtos.',
+    ),
+    (
+      icone: Icons.wifi_tethering_outlined,
+      titulo: 'Diagnosticar rede e DNS',
+      prompt:
+          'Verifique a conexão de rede, IP, gateway, DNS e teste a conectividade com a internet, resumindo o resultado.',
+    ),
+    (
+      icone: Icons.cleaning_services_outlined,
+      titulo: 'Limpar temporários e cache',
+      prompt:
+          'Verifique e limpe arquivos temporários seguros do usuário para liberar espaço em disco, sem apagar documentos pessoais.',
+    ),
+    (
+      icone: Icons.system_update_outlined,
+      titulo: 'Verificar Windows Update',
+      prompt:
+          'Abra as configurações do Windows Update e verifique se há atualizações pendentes ou erros.',
+    ),
+    (
+      icone: Icons.print_outlined,
+      titulo: 'Reiniciar spooler de impressão',
+      prompt:
+          'Verifique o serviço de Spooler de Impressão e a fila de impressoras, reiniciando o serviço se necessário.',
+    ),
+    (
+      icone: Icons.memory_outlined,
+      titulo: 'Listar processos pesados',
+      prompt:
+          'Abra o Gerenciador de Tarefas ou liste os processos que mais consomem CPU e memória no momento.',
+    ),
   ];
 
   Widget _emptyState(H3Tokens t) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Sugestões rápidas',
+        Text('Playbooks de suporte (1 clique)',
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -456,16 +531,16 @@ class _AiChatPanelState extends State<AiChatPanel> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final texto in _atalhosRapidos)
+            for (final item in _atalhosRapidos)
               ActionChip(
                 backgroundColor: t.painel2,
                 side: BorderSide(color: t.linha2),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
-                avatar: Icon(Icons.bolt_rounded, size: 15, color: t.destaque),
-                label: Text(texto,
+                avatar: Icon(item.icone, size: 15, color: t.destaque),
+                label: Text(item.titulo,
                     style: TextStyle(fontSize: 12, color: t.texto)),
-                onPressed: () => model.send(texto),
+                onPressed: () => model.send(item.prompt),
               ),
           ],
         ),

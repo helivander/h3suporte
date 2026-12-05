@@ -71,6 +71,30 @@ class AiAgentModel {
   final status = AiAgentStatus.idle.obs;
   late final confirmEach =
       (bind.mainGetLocalOption(key: kAiOptionConfirmEach) != 'N').obs;
+
+  Future<void> setConfirmEach(bool value) async {
+    confirmEach.value = value;
+    await bind.mainSetLocalOption(
+        key: kAiOptionConfirmEach, value: value ? 'Y' : 'N');
+  }
+
+  String exportSummary() {
+    final buf = StringBuffer();
+    for (final e in entries) {
+      switch (e.kind) {
+        case AiEntryKind.user:
+          buf.writeln('Técnico: ${e.text}');
+        case AiEntryKind.assistant:
+          buf.writeln('IA: ${e.text}');
+        case AiEntryKind.action:
+          buf.writeln('  • ${e.text}');
+        case AiEntryKind.info:
+        case AiEntryKind.error:
+          break;
+      }
+    }
+    return buf.toString().trim();
+  }
   final pendingActions = <String>[].obs;
 
   final List<Map<String, dynamic>> _messages = [];

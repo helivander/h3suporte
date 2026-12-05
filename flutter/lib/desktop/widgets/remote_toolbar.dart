@@ -943,6 +943,97 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                         hoverColor: corHover,
                         onPressed: widget.ffi.aiAgentModel.togglePanel,
                       ),
+                    Obx(() {
+                      final telaCheia = stateGlobal.fullscreen.isTrue;
+                      return _IconMenuButton(
+                        tooltip: telaCheia ? 'Sair da tela cheia' : 'Tela cheia',
+                        icon: SizedBox(
+                          width: _ToolbarTheme.buttonSize,
+                          height: _ToolbarTheme.buttonSize,
+                          child: Icon(
+                              telaCheia
+                                  ? Icons.fullscreen_exit_rounded
+                                  : Icons.fullscreen_rounded,
+                              color: Colors.white,
+                              size: 19),
+                        ),
+                        color: telaCheia ? t.destaque : corBotao,
+                        hoverColor: corHover,
+                        onPressed: () => _setFullscreen(!telaCheia),
+                      );
+                    }),
+                    ChangeNotifierProvider.value(
+                      value: widget.ffi.recordingModel,
+                      child: Consumer<RecordingModel>(
+                        builder: (_, rec, __) {
+                          if (!rec.start) return const SizedBox.shrink();
+                          return Tooltip(
+                            message: 'Gravação em andamento · clique para parar',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: rec.toggle,
+                              child: Container(
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 3),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: t.perigo.withOpacity(0.18),
+                                  border: Border.all(
+                                      color: t.perigo.withOpacity(0.65)),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.fiber_manual_record_rounded,
+                                          size: 11, color: t.perigo),
+                                      const SizedBox(width: 4),
+                                      Text('REC',
+                                          style: TextStyle(
+                                              color: t.perigo,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800)),
+                                    ]),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Obx(() {
+                      final priv =
+                          PrivacyModeState.find(widget.id).value.isNotEmpty;
+                      final travado = widget.ffi.h3TravaTeclado.isTrue ||
+                          widget.ffi.h3TravaMouse.isTrue ||
+                          BlockInputState.find(widget.id).isTrue;
+                      if (!priv && !travado) return const SizedBox.shrink();
+                      return Tooltip(
+                        message: priv
+                            ? 'Modo privacidade ativo'
+                            : 'Entrada do usuário bloqueada',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => widget.ffi.h3PainelAberto.value = true,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: t.aviso.withOpacity(0.16),
+                              border:
+                                  Border.all(color: t.aviso.withOpacity(0.6)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                                priv
+                                    ? Icons.visibility_off_rounded
+                                    : Icons.lock_rounded,
+                                size: 15,
+                                color: t.aviso),
+                          ),
+                        ),
+                      );
+                    }),
                     Container(
                       width: 1,
                       height: 22,
