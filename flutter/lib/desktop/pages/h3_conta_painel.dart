@@ -29,13 +29,20 @@ class ContaConteudo extends StatefulWidget {
 class _ContaConteudoState extends State<ContaConteudo> {
   Map<String, dynamic>? _uso;
   bool _falhou = false;
+  DateTime? _atualizadoEm;
+  int _errosSeguidos = 0;
+  int _ciclo = 0;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _buscar();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _buscar());
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _ciclo++;
+      if (_errosSeguidos >= 3 && _ciclo % 6 != 0) return;
+      _buscar();
+    });
   }
 
   @override
@@ -55,10 +62,17 @@ class _ContaConteudoState extends State<ContaConteudo> {
         setState(() {
           _uso = dados;
           _falhou = false;
+          _errosSeguidos = 0;
+          _atualizadoEm = DateTime.now();
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _falhou = true);
+      if (mounted) {
+        setState(() {
+          _falhou = true;
+          _errosSeguidos++;
+        });
+      }
     }
   }
 
@@ -73,6 +87,11 @@ class _ContaConteudoState extends State<ContaConteudo> {
     if (d == null) return '—';
     String dois(int n) => n.toString().padLeft(2, '0');
     return '${dois(d.day)}/${dois(d.month)}/${d.year}';
+  }
+
+  String _hora(DateTime d) {
+    String dois(int n) => n.toString().padLeft(2, '0');
+    return '${dois(d.hour)}:${dois(d.minute)}:${dois(d.second)}';
   }
 
   @override
@@ -200,6 +219,12 @@ class _ContaConteudoState extends State<ContaConteudo> {
           a['limite_dispositivos']),
       _barra(t, Icons.group_outlined, 'Contas da equipe', _uso?['contas'],
           a['limite_contas']),
+      if (_atualizadoEm != null && !_falhou)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('Atualizado às ${_hora(_atualizadoEm!)}',
+              style: TextStyle(fontSize: 11, color: t.apagado)),
+        ),
       if (_falhou)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -209,7 +234,10 @@ class _ContaConteudoState extends State<ContaConteudo> {
                   style: TextStyle(fontSize: 11, color: t.aviso)),
             ),
             TextButton(
-              onPressed: _buscar,
+              onPressed: () {
+                _errosSeguidos = 0;
+                _buscar();
+              },
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 minimumSize: Size.zero,

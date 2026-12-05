@@ -63,9 +63,11 @@ void _pedirTexto(FFI ffi,
     {required String titulo,
     required String dica,
     required void Function(String) aoEnviar,
+    List<({String rotulo, String texto})> sugestoes = const [],
     int linhas = 4}) {
   final texto = TextEditingController();
   ffi.dialogManager.show((setState, close, context) {
+    final t = H3Tokens.of(context);
     submit() {
       final v = texto.text.trim();
       if (v.isEmpty) return;
@@ -76,18 +78,41 @@ void _pedirTexto(FFI ffi,
     return CustomAlertDialog(
       title: Text(titulo),
       content: SizedBox(
-        width: 420,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-              controller: texto,
-              autofocus: true,
-              minLines: linhas,
-              maxLines: linhas * 2),
-          const SizedBox(height: 8),
-          Text(dica,
-              style:
-                  TextStyle(color: H3Tokens.of(context).apagado, fontSize: 12)),
-        ]),
+        width: 440,
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                  controller: texto,
+                  autofocus: true,
+                  minLines: linhas,
+                  maxLines: linhas * 2),
+              if (sugestoes.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final s in sugestoes)
+                      ActionChip(
+                        label: Text(s.rotulo,
+                            style: TextStyle(fontSize: 11, color: t.texto)),
+                        backgroundColor: t.painel2,
+                        side: BorderSide(color: t.linha2),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          texto.text = s.texto;
+                          texto.selection =
+                              TextSelection.collapsed(offset: s.texto.length);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(dica, style: TextStyle(color: t.apagado, fontSize: 12)),
+            ]),
       ),
       actions: [
         dialogButton('Cancel', onPressed: close, isOutline: true),
@@ -98,21 +123,48 @@ void _pedirTexto(FFI ffi,
   });
 }
 
+const _mensagensRapidasH3 = <({String rotulo, String texto})>[
+  (
+    rotulo: 'Iniciando suporte',
+    texto: 'Olá! Estou iniciando o suporte técnico neste computador.'
+  ),
+  (
+    rotulo: 'Aceitar UAC',
+    texto:
+        'Por favor, clique em "Sim" na janela de permissão que apareceu na tela.'
+  ),
+  (
+    rotulo: 'Vai reiniciar',
+    texto:
+        'Vou reiniciar o computador agora. Aguarde cerca de 1 minuto para reconectar.'
+  ),
+  (
+    rotulo: 'Concluído',
+    texto: 'Atendimento concluído! Posso encerrar o acesso remoto?'
+  ),
+];
+
 void notificarH3(FFI ffi) => _pedirTexto(ffi,
     titulo: 'Notificar o usuário',
     dica: 'A mensagem aparece no chat da máquina acessada.',
+    sugestoes: _mensagensRapidasH3,
     aoEnviar: (v) =>
         bind.sessionSendChat(sessionId: ffi.sessionId, text: v));
 
 void scriptH3(FFI ffi) {
-  final windows = ffi.ffiModel.pi.platform == kPeerPlatformWindows;
+  final plataforma = ffi.ffiModel.pi.platform;
+  final windows = plataforma == kPeerPlatformWindows;
+  final snippets = [
+    for (final s in snippetsScriptPara(plataforma))
+      (rotulo: s.rotulo, texto: s.codigo),
+  ];
   _pedirTexto(ffi,
       titulo: windows ? 'Script (PowerShell)' : 'Script (Terminal)',
       dica: 'Abre um terminal na máquina e digita linha a linha. '
           'Não use o teclado nem o mouse até terminar.',
+      sugestoes: snippets,
       linhas: 6,
-      aoEnviar: (v) => executarScript(
-          ffi.sessionId, v, ffi.ffiModel.pi.platform));
+      aoEnviar: (v) => executarScript(ffi.sessionId, v, plataforma));
 }
 
 /// Confirma uma ação que derruba a sessão antes de pedi-la ao agente.

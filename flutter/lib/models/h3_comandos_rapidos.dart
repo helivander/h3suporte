@@ -32,6 +32,32 @@ class H3GrupoComandos {
   const H3GrupoComandos(this.titulo, this.comandos);
 }
 
+/// Receita multi-passo executada em um terminal remoto para diagnóstico ou reparo.
+class H3Playbook {
+  final String titulo;
+  final String descricao;
+  final List<String> passos;
+  final bool admin;
+  final String? confirmar;
+
+  const H3Playbook({
+    required this.titulo,
+    required this.descricao,
+    required this.passos,
+    this.admin = false,
+    this.confirmar,
+  });
+
+  String get script => passos.join('\n');
+}
+
+/// Trecho rápido de script reutilizável no editor de script remoto.
+class H3SnippetScript {
+  final String rotulo;
+  final String codigo;
+  const H3SnippetScript(this.rotulo, this.codigo);
+}
+
 const _terminalAdmin = 'Como administrador (pede UAC)';
 
 const _windows = <H3GrupoComandos>[
@@ -173,6 +199,131 @@ List<H3GrupoComandos> comandosRapidosPara(String plataforma) {
   return const [];
 }
 
+const _playbooksWindows = <H3Playbook>[
+  H3Playbook(
+    titulo: 'Diagnóstico de lentidão (CPU e RAM)',
+    descricao: 'Lista os 10 processos com maior uso de CPU, memória e uptime',
+    passos: [
+      'Write-Host "=== TOP CPU / RAM ===" -ForegroundColor Cyan',
+      'Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name,Id,@{N="CPU_s";E={[math]::Round(\$_.CPU,1)}},@{N="RAM_MB";E={[math]::Round(\$_.WorkingSet64/1MB,1)}} | Format-Table -AutoSize',
+      'Get-CimInstance Win32_OperatingSystem | Select-Object LastBootUpTime,@{N="RAM_Livre_GB";E={[math]::Round(\$_.FreePhysicalMemory/1MB,2)}} | Format-List',
+    ],
+  ),
+  H3Playbook(
+    titulo: 'Reparo completo de rede',
+    descricao: 'Limpa cache DNS, renova IP e redefine Winsock (como admin)',
+    admin: true,
+    confirmar:
+        'Renovar IP e redefinir o Winsock pode derrubar a conexão por alguns segundos. Continuar?',
+    passos: [
+      'ipconfig /flushdns',
+      'ipconfig /release',
+      'ipconfig /renew',
+      'netsh winsock reset',
+    ],
+  ),
+  H3Playbook(
+    titulo: 'Reiniciar spooler de impressão',
+    descricao: 'Para o serviço de impressão, limpa a fila e inicia novamente',
+    admin: true,
+    passos: [
+      'Stop-Service -Name Spooler -Force',
+      'Remove-Item -Path "\$env:SystemRoot\\System32\\spool\\PRINTERS\\*" -Force -ErrorAction SilentlyContinue',
+      'Start-Service -Name Spooler',
+      'Get-Service -Name Spooler',
+    ],
+  ),
+  H3Playbook(
+    titulo: 'Limpar arquivos temporários',
+    descricao: 'Remove arquivos temporários da pasta TEMP do usuário atual',
+    confirmar: 'Remover arquivos temporários do usuário atual?',
+    passos: [
+      'Remove-Item -Path "\$env:TEMP\\*" -Recurse -Force -ErrorAction SilentlyContinue',
+      'Write-Host "Limpeza de TEMP concluída." -ForegroundColor Green',
+    ],
+  ),
+  H3Playbook(
+    titulo: 'Verificar integridade do Windows (SFC)',
+    descricao: 'Executa sfc /scannow em modo administrador',
+    admin: true,
+    confirmar: 'Iniciar verificação de arquivos do sistema (pode levar alguns minutos)?',
+    passos: [
+      'sfc /scannow',
+    ],
+  ),
+];
+
+const _playbooksMacos = <H3Playbook>[
+  H3Playbook(
+    titulo: 'Diagnóstico de sistema e rede',
+    descricao: 'Exibe uptime, espaço em disco, IP e top processos por CPU',
+    passos: [
+      'uptime; df -h /',
+      'ifconfig | grep "inet " | grep -v 127.0.0.1',
+      'ps aux -r | head -n 11',
+    ],
+  ),
+  H3Playbook(
+    titulo: 'Limpar cache DNS',
+    descricao: 'Reinicia o resolvedor DNS do macOS (solicita senha sudo)',
+    confirmar: 'Limpar o cache DNS do macOS? O terminal solicitará a senha do usuário.',
+    passos: [
+      'sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder',
+    ],
+  ),
+];
+
+const _playbooksLinux = <H3Playbook>[
+  H3Playbook(
+    titulo: 'Diagnóstico de sistema e rede',
+    descricao: 'Exibe kernel, uptime, memória, disco e interfaces de rede',
+    passos: [
+      'uname -a && uptime',
+      'free -h && df -h /',
+      'ip -brief a',
+    ],
+  ),
+  H3Playbook(
+    titulo: 'Top processos (CPU e RAM)',
+    descricao: 'Lista os processos que mais consomem CPU no momento',
+    passos: [
+      'ps aux --sort=-%cpu | head -n 12',
+    ],
+  ),
+];
+
+/// Playbooks multi-passo disponíveis para a plataforma remota.
+List<H3Playbook> playbooksPara(String plataforma) {
+  if (plataforma == kPeerPlatformWindows) return _playbooksWindows;
+  if (plataforma == kPeerPlatformMacOS) return _playbooksMacos;
+  if (plataforma == kPeerPlatformLinux) return _playbooksLinux;
+  return const [];
+}
+
+const _snippetsWindows = <H3SnippetScript>[
+  H3SnippetScript('Limpar DNS', 'ipconfig /flushdns'),
+  H3SnippetScript('Atualizar GPO', 'gpupdate /force'),
+  H3SnippetScript('Top CPU',
+      'Get-Process | Sort-Object CPU -Desc | Select-Object -First 10 Name,CPU'),
+  H3SnippetScript('IPs ativos',
+      'Get-NetIPAddress -AddressFamily IPv4 | Where-Object {\$_.IPAddress -ne "127.0.0.1"}'),
+];
+
+const _snippetsUnix = <H3SnippetScript>[
+  H3SnippetScript('Disco e RAM', 'df -h / && uptime'),
+  H3SnippetScript('Top CPU', 'ps aux | head -n 12'),
+  H3SnippetScript('Rede', 'ifconfig || ip -brief a'),
+];
+
+/// Trechos curtos sugeridos no editor de script remoto.
+List<H3SnippetScript> snippetsScriptPara(String plataforma) {
+  if (plataforma == kPeerPlatformWindows) return _snippetsWindows;
+  if (plataforma == kPeerPlatformMacOS || plataforma == kPeerPlatformLinux) {
+    return _snippetsUnix;
+  }
+  return const [];
+}
+
 /// Teclas, na ordem e com a pausa de cada passo, que realizam [c] no sistema [plataforma].
 /// Cada passo é `(tecla, texto, esperaDepoisMs)`: ou envia a combinação `tecla` ou digita `texto`.
 List<(String?, String?, int)> passosDe(H3Comando c, String plataforma) {
@@ -216,7 +367,9 @@ Future<void> executarComandoRapido(
 
 /// Abre um terminal na máquina e digita [script] linha a linha.
 Future<void> executarScript(
-    SessionID sessionId, String script, String plataforma) async {
+    SessionID sessionId, String script, String plataforma,
+    {bool admin = false,
+    void Function(int atual, int total)? aoProgresso}) async {
   if (_executando.contains(sessionId)) return;
   final terminal = plataforma == kPeerPlatformMacOS
       ? 'Terminal'
@@ -226,22 +379,31 @@ Future<void> executarScript(
   if (terminal == null) {
     await _tecla(sessionId, 'ctrl+alt+t');
   } else {
-    await executarComandoRapido(
-        sessionId, H3Comando.executar('Script', terminal), plataforma);
+    await executarComandoRapido(sessionId,
+        H3Comando.executar('Script', terminal, admin: admin), plataforma);
   }
   _executando.add(sessionId);
   try {
     // O terminal precisa estar pronto antes da primeira linha.
     await Future.delayed(const Duration(milliseconds: 2500));
-    for (final linha in script.split('\n')) {
-      await bind.sessionInputString(sessionId: sessionId, value: linha);
+    final linhas = script.split('\n');
+    for (var i = 0; i < linhas.length; i++) {
+      await bind.sessionInputString(sessionId: sessionId, value: linhas[i]);
       await _tecla(sessionId, 'Return');
+      aoProgresso?.call(i + 1, linhas.length);
       await Future.delayed(const Duration(milliseconds: 150));
     }
   } finally {
     _executando.remove(sessionId);
   }
 }
+
+/// Executa um [H3Playbook] na sessão remota, respeitando elevação quando configurada.
+Future<void> executarPlaybook(
+    SessionID sessionId, H3Playbook playbook, String plataforma,
+    {void Function(int atual, int total)? aoProgresso}) =>
+    executarScript(sessionId, playbook.script, plataforma,
+        admin: playbook.admin, aoProgresso: aoProgresso);
 
 Future<void> _tecla(SessionID sessionId, String combinacao) async {
   final k = parseAiKeyCombo(combinacao);

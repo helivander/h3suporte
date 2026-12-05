@@ -1,5 +1,6 @@
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
@@ -77,6 +78,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
   List<Widget> Function(BuildContext)? _construirSub;
   final TextEditingController _buscaCtrl = TextEditingController();
   String _busca = '';
+  bool _copiado = false;
 
   String get id => widget.id;
   FFI get ffi => widget.ffi;
@@ -227,6 +229,15 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     if (podeControlar) {
       acao(Icons.integration_instructions, 'Executar script',
           'Digita comandos no terminal remoto', () => scriptH3(ffi));
+      final playbooks = playbooksPara(pi.platform);
+      if (playbooks.isNotEmpty) {
+        acao(
+            Icons.playlist_play_rounded,
+            'Playbooks rápidos',
+            'Automações guiadas de diagnóstico e reparo',
+            () => _abrirSub('Playbooks rápidos',
+                (ctx) => _construirPlaybooks(ctx, pi.platform, playbooks)));
+      }
       acao(
           Icons.health_and_safety_outlined,
           'Diagnóstico rápido',
@@ -364,11 +375,16 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     ];
 
     final termo = _normalizar(_busca.trim());
+    final playbooks =
+        podeControlar ? playbooksPara(pi.platform) : const <H3Playbook>[];
     final resultadosBusca = termo.isEmpty
         ? const <Widget>[]
         : <Widget>[
             for (final i in itensControle)
               if (i.busca.contains(termo)) i.widget,
+            for (final p in playbooks)
+              if (_normalizar('${p.titulo} ${p.descricao}').contains(termo))
+                _itemPlaybook(t, pi.platform, p),
             if ('comandos rapidos atalhos terminais cmd regedit servicos diagnostico'
                 .contains(termo))
               ...acoesExtras,
@@ -483,6 +499,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
                 )
               else
                 ListView(padding: const EdgeInsets.all(14), children: [
+                  _resumoSessao(t, m),
                   _titulo(t, 'Controle remoto'),
                   for (final i in itensControle) i.widget,
                   ...acoesExtras,
@@ -598,6 +615,180 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
           autofocus: true,
           decoration: InputDecoration(errorText: erro),
         ),
+        actions: [
+          dialogButton('Cancel', onPressed: close, isOutline: true),
+          dialogButton('OK', onPressed: submit),
+        ],
+        onSubmit: submit,
+        onCancel: close,
+      );
+    });
+  }
+
+  Widget _resumoSessao(H3Tokens t, FfiModel m) {
+    final pi = m.pi;
+    final iconeSo = pi.platform == kPeerPlatformMacOS
+        ? Icons.laptop_mac
+        : pi.platform == kPeerPlatformLinux
+            ? Icons.terminal
+            : pi.platform == kPeerPlatformAndroid
+                ? Icons.phone_android
+                : Icons.computer;
+    final sub = [
+      if (pi.username.isNotEmpty) pi.username,
+      if (id.isNotEmpty) id,
+    ].join(' · ');
+
+    Widget selo(String texto, Color cor) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: cor.withOpacity(0.14),
+            borderRadius: BorderRadius.circular(H3Raios.full),
+            border: Border.all(color: cor.withOpacity(0.35)),
+          ),
+          child: Text(texto,
+              style: TextStyle(
+                  color: cor, fontSize: 10.5, fontWeight: FontWeight.w600)),
+        );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: t.painel2,
+        borderRadius: BorderRadius.circular(H3Raios.md),
+        border: Border.all(color: t.linha),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            _icone(t, iconeSo),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pi.hostname.isNotEmpty ? pi.hostname : id,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: t.texto,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700),
+                  ),
+                  if (sub.isNotEmpty)
+                    Text(sub,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.apagado, fontSize: 11)),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: _copiado ? 'Copiado!' : 'Copiar dados da máquina',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(_copiado ? Icons.check : Icons.copy_rounded,
+                  size: 16, color: _copiado ? t.ok : t.apagado),
+              onPressed: () {
+                final info = [
+                  'ID: $id',
+                  if (pi.hostname.isNotEmpty) 'Host: ${pi.hostname}',
+                  if (pi.username.isNotEmpty) 'Usuário: ${pi.username}',
+                  if (pi.platform.isNotEmpty) 'SO: ${pi.platform}',
+                ].join(' | ');
+                Clipboard.setData(ClipboardData(text: info));
+                setState(() => _copiado = true);
+                Future.delayed(const Duration(seconds: 2), () {
+                  if (mounted) setState(() => _copiado = false);
+                });
+              },
+            ),
+          ]),
+          const SizedBox(height: 10),
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: ffi.qualityMonitorModel),
+              ChangeNotifierProvider.value(value: ffi.recordingModel),
+            ],
+            child: Consumer2<QualityMonitorModel, RecordingModel>(
+              builder: (_, qm, rec, __) => Obx(() {
+                final d = qm.data;
+                final direto = m.direct;
+                final privativo = PrivacyModeState.find(id).value;
+                final travaTudo = BlockInputState.find(id).value;
+                final travaTeclado = ffi.h3TravaTeclado.value;
+                final travaMouse = ffi.h3TravaMouse.value;
+                final fundoOculto = ffi.h3FundoOculto.value;
+                final selos = <Widget>[
+                  if (direto != null)
+                    selo(direto ? 'Direta (P2P)' : 'Relay',
+                        direto ? t.ok : t.aviso),
+                  if (d.delay != null && d.delay!.isNotEmpty)
+                    selo(d.delay!, t.info),
+                  if (d.fps != null && d.fps!.isNotEmpty)
+                    selo('${d.fps} fps', t.apagado),
+                  if (d.codecFormat != null && d.codecFormat!.isNotEmpty)
+                    selo(d.codecFormat!, t.apagado),
+                  if (m.viewOnly) selo('Somente leitura', t.aviso),
+                  if (rec.start) selo('Gravando', t.perigo),
+                  if (privativo) selo('Privacidade ativa', t.destaque),
+                  if (fundoOculto) selo('Fundo oculto', t.destaque),
+                  if (travaTudo || travaTeclado || travaMouse)
+                    selo('Entrada travada', t.aviso),
+                ];
+                if (selos.isEmpty) return const SizedBox.shrink();
+                return Wrap(spacing: 6, runSpacing: 6, children: selos);
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _construirPlaybooks(
+      BuildContext context, String plataforma, List<H3Playbook> playbooks) {
+    final t = H3Tokens.of(context);
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(
+          'Abre um terminal na máquina e executa os passos em sequência. '
+          'Evite mover mouse ou teclado durante a digitação.',
+          style: TextStyle(color: t.apagado, fontSize: 11.5),
+        ),
+      ),
+      for (final p in playbooks) _itemPlaybook(t, plataforma, p),
+    ];
+  }
+
+  Widget _itemPlaybook(H3Tokens t, String plataforma, H3Playbook p) {
+    final detalhe =
+        p.admin ? '${p.descricao} · Requer admin (UAC)' : p.descricao;
+    return _item(
+      t,
+      p.admin ? Icons.admin_panel_settings_outlined : Icons.play_arrow_rounded,
+      p.titulo,
+      detalhe,
+      () => _executarPlaybookComConfirmacao(plataforma, p),
+      cor: p.admin ? t.aviso : t.destaque,
+    );
+  }
+
+  void _executarPlaybookComConfirmacao(String plataforma, H3Playbook p) {
+    if (p.confirmar == null) {
+      executarPlaybook(ffi.sessionId, p, plataforma);
+      return;
+    }
+    ffi.dialogManager.show((setState, close, context) {
+      submit() {
+        close();
+        executarPlaybook(ffi.sessionId, p, plataforma);
+      }
+
+      return CustomAlertDialog(
+        title: Text(p.titulo),
+        content: Text(p.confirmar!),
         actions: [
           dialogButton('Cancel', onPressed: close, isOutline: true),
           dialogButton('OK', onPressed: submit),

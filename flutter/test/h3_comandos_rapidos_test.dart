@@ -107,4 +107,36 @@ void main() {
         passosDe(const H3Comando.executar('x', 'Finder'), kPeerPlatformMacOS);
     expect(mac, [('command+space', null, 700), (null, 'Finder', 250), ('Return', null, 0)]);
   });
+
+  test('playbooksPara oferece receitas válidas e sem títulos duplicados', () {
+    for (final p in [
+      kPeerPlatformWindows,
+      kPeerPlatformMacOS,
+      kPeerPlatformLinux,
+    ]) {
+      final lista = playbooksPara(p);
+      expect(lista, isNotEmpty, reason: p);
+      expect(lista.map((e) => e.titulo).toSet().length, lista.length);
+      for (final pb in lista) {
+        expect(pb.titulo, isNotEmpty);
+        expect(pb.descricao, isNotEmpty);
+        expect(pb.passos, isNotEmpty);
+        expect(pb.script, pb.passos.join('\n'));
+      }
+    }
+    expect(playbooksPara(kPeerPlatformAndroid), isEmpty);
+    expect(playbooksPara(''), isEmpty);
+    expect(playbooksPara('desconhecido'), isEmpty);
+  });
+
+  test('snippetsScriptPara retorna trechos prontos por plataforma', () {
+    expect(snippetsScriptPara(kPeerPlatformWindows), isNotEmpty);
+    expect(snippetsScriptPara(kPeerPlatformMacOS), isNotEmpty);
+    expect(snippetsScriptPara(kPeerPlatformLinux), isNotEmpty);
+    expect(snippetsScriptPara(kPeerPlatformAndroid), isEmpty);
+    for (final s in snippetsScriptPara(kPeerPlatformWindows)) {
+      expect(s.rotulo, isNotEmpty);
+      expect(s.codigo, isNotEmpty);
+    }
+  });
 }
