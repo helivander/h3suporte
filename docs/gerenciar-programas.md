@@ -6,7 +6,8 @@ remove programas e certificados por uma conexão de arquivos, sem abrir a tela d
 ## Requisitos
 - Máquina ligada, Windows, com o H3 Suporte **instalado** (o serviço roda como SYSTEM). Portátil é recusado.
 - As duas pontas na versão que traz o recurso.
-- Permissões de teclado/mouse e de arquivos liberadas na máquina.
+- Permissões de teclado/mouse e de arquivos liberadas na máquina. Quem as tem instala programas como SYSTEM,
+  inclusive numa conexão de arquivos aceita por clique.
 - Senha guardada em Meus dispositivos (dispositivo com 2FA ou só com aprovação por clique não conecta por aqui).
 
 ## Como funciona

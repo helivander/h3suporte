@@ -2470,8 +2470,9 @@ impl Connection {
         let conexao = self.inner.id;
         let erro = if !disponivel {
             Some("Disponível só em computadores Windows com o H3 Suporte instalado.".to_owned())
+        // A conexão de arquivos zera `self.keyboard`; vale a permissão da máquina.
         } else if !(self.file_transfer.is_some()
-            && self.peer_keyboard_enabled()
+            && Self::permission(keys::OPTION_ENABLE_KEYBOARD, &self.control_permissions)
             && self.file)
         {
             Some("O acesso não tem permissão de controle e de arquivos.".to_owned())
@@ -6394,9 +6395,11 @@ impl Connection {
         if matches!(misc.union.as_ref(), Some(misc::Union::SelectedSid(_))) {
             return true;
         }
-        #[cfg(not(windows))]
-        let _ = misc;
-        false
+        // H3 Suporte: "Programas e certificados" usa a conexão de arquivos.
+        matches!(
+            misc.union.as_ref(),
+            Some(misc::Union::H3Action(a)) if a.name.starts_with(crate::h3_gerenciar::PREFIXO)
+        )
     }
 
     fn is_port_forward_scoped_message(msg: &Message) -> bool {
@@ -8200,6 +8203,22 @@ mod test {
         for (conn_type, messages) in cases {
             assert_scopes(conn_type, messages);
         }
+    }
+
+    #[test]
+    fn file_transfer_session_accepts_only_the_h3_manager_actions() {
+        let violation = |name: &str| {
+            let mut misc = Misc::new();
+            misc.set_h3_action(H3Action {
+                name: name.to_owned(),
+                ..Default::default()
+            });
+            let mut msg = Message::new();
+            msg.set_misc(misc);
+            Connection::authorized_message_scope_violation(AuthConnType::FileTransfer, &msg)
+        };
+        assert_eq!(violation("g-programas"), None);
+        assert!(violation("convite").is_some());
     }
 
     #[test]

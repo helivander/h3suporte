@@ -367,7 +367,13 @@ pub fn session_reconnect(session_id: SessionID, force_relay: bool) {
 
 pub fn session_toggle_option(session_id: SessionID, value: String) {
     if let Some(session) = sessions::get_session_by_session_id(&session_id) {
-        log::warn!("toggle option {}", &value);
+        // O pedido de "Programas e certificados" leva a senha do PFX: registra só o prefixo.
+        let registrado = if value.starts_with("h3-gerenciar:") {
+            "h3-gerenciar"
+        } else {
+            value.as_str()
+        };
+        log::warn!("toggle option {}", registrado);
         session.toggle_option(value.clone());
         if value == "view-only" && session.get_toggle_option(value.clone()) {
             crate::keyboard::shortcuts::enter_view_only(&session_id);
