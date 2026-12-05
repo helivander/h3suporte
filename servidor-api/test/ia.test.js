@@ -43,10 +43,13 @@ function zip(arquivos) {
 }
 
 const EXE = Buffer.from("conteudo do exe com ia ".repeat(50));
+const doMaster = { head_branch: "master", repository_id: 1, head_repository_id: 1 };
 const artefatos = (expirado = false) => ({
   artifacts: [
-    { id: 7, name: "h3suporte-ia-windows-x86_64", expired: expirado, archive_download_url: "https://api/zip/7", created_at: "2026-11-18T00:00:00Z" },
-    { id: 3, name: "h3suporte-ia-windows-x86_64", expired: false, archive_download_url: "https://api/zip/3", created_at: "2026-11-01T00:00:00Z" },
+    // Mais novo, mas veio de um fork: precisa ser ignorado.
+    { id: 11, name: "h3suporte-ia-windows-x86_64", expired: false, archive_download_url: "https://api/zip/11", workflow_run: { ...doMaster, head_repository_id: 2 } },
+    { id: 7, name: "h3suporte-ia-windows-x86_64", expired: expirado, archive_download_url: "https://api/zip/7", created_at: "2026-11-18T00:00:00Z", workflow_run: doMaster },
+    { id: 3, name: "h3suporte-ia-windows-x86_64", expired: false, archive_download_url: "https://api/zip/3", created_at: "2026-11-01T00:00:00Z", workflow_run: doMaster },
     { id: 9, name: "rustdesk-unsigned-windows-x86_64-ia", expired: false, archive_download_url: "https://api/zip/9" },
   ],
 });
@@ -58,7 +61,7 @@ const github = (baixados = []) => async (url, { headers }) => {
 };
 
 test("extrai só os instaladores -ia de dentro do zip", () => {
-  const achados = extrairInstaladores(zip({ "h3suporte-1.5.4-x86_64-ia.msi": EXE, "outro.txt": EXE, "../h3suporte-x-ia.exe": EXE }));
+  const achados = extrairInstaladores(zip({ "h3suporte-1.5.4-x86_64-ia.msi": EXE, "outro.txt": EXE, "../h3suporte-x-ia.exe": EXE, "h3suporte-/../../x-ia.exe": EXE }));
   assert.deepEqual([...achados.keys()], ["h3suporte-1.5.4-x86_64-ia.msi"]);
   assert.deepEqual(achados.get("h3suporte-1.5.4-x86_64-ia.msi"), EXE);
 });

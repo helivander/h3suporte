@@ -314,11 +314,13 @@ export function criarApp({ config, banco, central, versao = async () => null, do
 
   function vincular(corpo, sessao) {
     const id = texto(corpo.id, 64);
-    if (!id) return;
+    const uuid = texto(corpo.uuid, 128);
+    // Sem o uuid da máquina não há como saber se quem pede é o próprio computador: não vincula.
+    if (!id || !uuid) return;
     banco.vincularDispositivo(
       {
         id,
-        uuid: texto(corpo.uuid, 128),
+        uuid,
         nome: texto(corpo.deviceInfo?.name, 120),
         so: texto(corpo.deviceInfo?.os, 120),
         contaId: sessao.conta.id,

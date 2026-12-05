@@ -340,7 +340,7 @@ test("plano sem limite de acessos (campo ausente) não recusa", async () => {
 
 test("grupo mostra a equipe e os computadores em que cada conta entrou", async () => {
   const ana = (await loginAna()).json.access_token;
-  await chamar("POST", "/api/sysinfo", { id: "123456789", hostname: "NOTE-ANA", os: "Windows 11" });
+  await chamar("POST", "/api/sysinfo", { id: "123456789", uuid: "dXVpZC1hbmE=", hostname: "NOTE-ANA", os: "Windows 11" });
   const usuarios = await chamar("GET", "/api/users?current=1&pageSize=100&accessible=&status=1", undefined, ana);
   assert.deepEqual(
     usuarios.json.data.map((u) => u.name),
@@ -576,4 +576,15 @@ test("lerConfig valida CENTRAL_URL, PORTA com espaços e CHAVE_DISPOSITIVOS", ()
   );
   const httpDev = lerConfig({ CENTRAL_URL: "http://127.0.0.1:3000", PERMITIR_HTTP: "1" });
   assert.equal(httpDev.central, "http://127.0.0.1:3000");
+});
+
+test("quem não é a máquina não toma o vínculo nem troca o nome do computador", () => {
+  const banco = abrirBanco(":memory:");
+  const dono = { id: "9", uuid: "maquina", nome: "PC-ANA", so: "Windows", contaId: "c1", assinaturaId: "ass-1" };
+  banco.vincularDispositivo(dono, 1);
+  banco.vincularDispositivo({ ...dono, uuid: "outra", nome: "X", contaId: "c9", assinaturaId: "ass-9" }, 2);
+  banco.registrarSysinfo({ id: "9", uuid: null, nome: "X", so: null, versao: null }, 3);
+  assert.deepEqual(banco.dispositivosDaAssinatura("ass-9"), []);
+  assert.equal(banco.dispositivosDaAssinatura("ass-1")[0].nome, "PC-ANA");
+  banco.fechar();
 });

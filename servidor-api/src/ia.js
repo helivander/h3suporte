@@ -9,7 +9,7 @@ import { inflateRawSync } from "node:zlib";
 const SUCESSO_MS = 10 * 60_000;
 const FALHA_MS = 60_000;
 const ARTEFATO = /^h3suporte-ia-(windows|macos|linux)-([a-z0-9_]+)$/;
-const INSTALADOR_IA = /^h3suporte-.+-ia\.(exe|msi|dmg|pkg|deb|rpm)$/i;
+const INSTALADOR_IA = /^h3suporte-[^/\\\0]+-ia\.(exe|msi|dmg|pkg|deb|rpm)$/i;
 const VERSAO = /^h3suporte-(\d+\.\d+\.\d+)/;
 const LIMITE_ARQUIVO = 600 * 1024 * 1024;
 
@@ -91,7 +91,10 @@ export function criarIa({ repo, token = "", dir, buscar = fetch, relogio = Date.
     // Do mais novo para o mais antigo: vale o primeiro de cada nome.
     const vistos = new Map();
     for (const a of (await resp.json()).artifacts ?? []) {
-      if (!a.expired && ARTEFATO.test(a.name) && !vistos.has(a.name)) vistos.set(a.name, a);
+      // Só o que o próprio repositório compilou no master: um PR de fork publica artefato com qualquer nome.
+      const run = a.workflow_run;
+      const proprio = run?.head_branch === "master" && run.repository_id && run.repository_id === run.head_repository_id;
+      if (proprio && !a.expired && ARTEFATO.test(a.name) && !vistos.has(a.name)) vistos.set(a.name, a);
     }
     await mkdir(dir, { recursive: true });
     const instaladores = [];

@@ -73,14 +73,16 @@ export function abrirBanco(caminho) {
       VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET uuid = excluded.uuid, nome = coalesce(excluded.nome, dispositivo.nome),
         so = coalesce(excluded.so, dispositivo.so), conta_id = excluded.conta_id,
-        assinatura_id = excluded.assinatura_id, visto_em = excluded.visto_em`),
+        assinatura_id = excluded.assinatura_id, visto_em = excluded.visto_em
+      WHERE dispositivo.conta_id IS NULL OR dispositivo.assinatura_id = excluded.assinatura_id
+        OR dispositivo.uuid = excluded.uuid`),
     desvincular: q("UPDATE dispositivo SET conta_id = NULL, assinatura_id = NULL WHERE id = ? AND conta_id = ?"),
     sysinfo: q(`INSERT INTO dispositivo (id, uuid, nome, so, versao, visto_em) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET uuid = coalesce(dispositivo.uuid, excluded.uuid),
-        nome = CASE WHEN dispositivo.uuid IS NULL OR excluded.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.nome ELSE dispositivo.nome END,
-        so = CASE WHEN dispositivo.uuid IS NULL OR excluded.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.so ELSE dispositivo.so END,
-        versao = CASE WHEN dispositivo.uuid IS NULL OR excluded.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.versao ELSE dispositivo.versao END,
-        visto_em = CASE WHEN dispositivo.uuid IS NULL OR excluded.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.visto_em ELSE dispositivo.visto_em END`),
+        nome = CASE WHEN dispositivo.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.nome ELSE dispositivo.nome END,
+        so = CASE WHEN dispositivo.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.so ELSE dispositivo.so END,
+        versao = CASE WHEN dispositivo.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.versao ELSE dispositivo.versao END,
+        visto_em = CASE WHEN dispositivo.uuid IS NULL OR dispositivo.uuid = excluded.uuid THEN excluded.visto_em ELSE dispositivo.visto_em END`),
     visto: q("UPDATE dispositivo SET visto_em = ? WHERE id = ?"),
     daAssinatura: q(`SELECT id, nome, so, conta_id, visto_em FROM dispositivo
       WHERE assinatura_id = ? ORDER BY nome, id`),
