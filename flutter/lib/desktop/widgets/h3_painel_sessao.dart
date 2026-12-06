@@ -79,6 +79,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
   final TextEditingController _buscaCtrl = TextEditingController();
   String _busca = '';
   bool _copiado = false;
+  int _aba = 0;
 
   String get id => widget.id;
   FFI get ffi => widget.ffi;
@@ -137,11 +138,64 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
         if (c.actionId != null && c.onPressed != null)
           c.actionId!: c.onPressed!
     };
-    final itensControle = <({String busca, Widget widget})>[];
-    void acao(IconData icone, String titulo, String detalhe, VoidCallback? fn,
+    final itensRapidos = <Widget>[];
+    void rapido(IconData icone, String label, VoidCallback? fn,
+        {bool ativo = false, Color? corAtiva}) {
+      if (fn != null) {
+        itensRapidos.add(
+            _acaoRapida(t, icone, label, fn, ativo: ativo, corAtiva: corAtiva));
+      }
+    }
+
+    rapido(Icons.keyboard_rounded, 'Ctrl+Alt+Del',
+        controles[kShortcutActionSendCtrlAltDel]);
+    rapido(Icons.lock_rounded, 'Bloquear', controles[kShortcutActionInsertLock]);
+    rapido(Icons.photo_camera_rounded, 'Capturar',
+        controles[kShortcutActionScreenshot]);
+    if (bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
+        (m.permissions['recording'] != false || ffi.recordingModel.start)) {
+      itensRapidos.add(
+        ChangeNotifierProvider.value(
+          value: ffi.recordingModel,
+          child: Consumer<RecordingModel>(
+            builder: (_, r, __) => _acaoRapida(
+              t,
+              r.start ? Icons.stop_circle_rounded : Icons.videocam_rounded,
+              r.start ? 'Parar vídeo' : 'Gravar',
+              r.toggle,
+              ativo: r.start,
+              corAtiva: t.perigo,
+            ),
+          ),
+        ),
+      );
+    }
+    rapido(Icons.refresh_rounded, 'Atualizar', controles[kShortcutActionRefresh]);
+    final telaCheia = stateGlobal.fullscreen.isTrue;
+    rapido(
+      telaCheia ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+      telaCheia ? 'Sair cheia' : 'Tela cheia',
+      () => stateGlobal.setFullscreen(!telaCheia),
+      ativo: telaCheia,
+    );
+
+    final itensFerramentas = <({String busca, Widget widget})>[];
+    final itensSuporte = <({String busca, Widget widget})>[];
+    void ferramenta(IconData icone, String titulo, String detalhe,
+        VoidCallback? fn,
         {bool ativo = false}) {
       if (fn != null) {
-        itensControle.add((
+        itensFerramentas.add((
+          busca: _normalizar('$titulo $detalhe'),
+          widget: _item(t, icone, titulo, detalhe, fn, ativo: ativo),
+        ));
+      }
+    }
+
+    void suporte(IconData icone, String titulo, String detalhe, VoidCallback? fn,
+        {bool ativo = false}) {
+      if (fn != null) {
+        itensSuporte.add((
           busca: _normalizar('$titulo $detalhe'),
           widget: _item(t, icone, titulo, detalhe, fn, ativo: ativo),
         ));
@@ -151,143 +205,91 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     void rodar(H3Comando c) =>
         executarComandoRapido(ffi.sessionId, c, pi.platform);
 
-    acao(Icons.keyboard, 'Ctrl+Alt+Del', 'Envia combinação de segurança',
-        controles[kShortcutActionSendCtrlAltDel]);
-    acao(Icons.lock, 'Bloquear sessão', 'Bloqueia a tela do usuário remoto',
-        controles[kShortcutActionInsertLock]);
-    acao(Icons.restart_alt, 'Reiniciar PC', 'Reinicia o computador remoto',
-        controles[kShortcutActionRestartRemote]);
-    acao(Icons.refresh, 'Atualizar tela', 'Recarrega a imagem da sessão',
-        controles[kShortcutActionRefresh]);
-    acao(Icons.photo_camera, 'Capturar tela', 'Salva uma captura da tela',
-        controles[kShortcutActionScreenshot]);
-    if (bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
-        (m.permissions['recording'] != false || ffi.recordingModel.start)) {
-      itensControle.add((
-        busca: 'gravar sessao video gravacao',
-        widget: ChangeNotifierProvider.value(
-          value: ffi.recordingModel,
-          child: Consumer<RecordingModel>(
-              builder: (_, r, __) => _chave(
-                  t,
-                  Icons.videocam,
-                  'Gravar sessão',
-                  r.start
-                      ? 'Gravação em andamento'
-                      : 'Registra o atendimento em vídeo',
-                  r.start,
-                  (_) => r.toggle())),
-        ),
-      ));
-    }
-    final telaCheia = stateGlobal.fullscreen.isTrue;
-    itensControle.add((
-      busca: 'tela cheia fullscreen expandir janela',
-      widget: _chave(
-          t,
-          telaCheia ? Icons.fullscreen_exit : Icons.fullscreen,
-          'Tela cheia',
-          'Expande a janela da sessão',
-          telaCheia,
-          (v) => stateGlobal.setFullscreen(v)),
-    ));
-    if (telaCheia && !isMacOS && !isWebDesktop) {
-      acao(
-          Icons.minimize,
-          'Minimizar janela',
-          'Recolhe a janela da sessão',
-          () => WindowController.fromWindowId(stateGlobal.windowId).minimize());
-    }
-    // Ações atendidas pelo agente só aparecem se a máquina já souber atendê-las.
-    final agente = podeControlar && pi.platformAdditions[kH3Acoes] == true;
-    final windows = pi.platform == kPeerPlatformWindows;
-    if (agente && pi.platform != kPeerPlatformMacOS) {
-      itensControle.add((
-        busca: 'ocultar plano de fundo papel parede wallpaper',
-        widget: Obx(() {
-          final oculto = ffi.h3FundoOculto.value;
-          return _chave(
-              t,
-              Icons.wallpaper,
-              'Ocultar plano de fundo',
-              'Deixa o fundo neutro durante o suporte',
-              oculto, (v) {
-            pedirAcaoH3(ffi, v ? 'ocultar-fundo' : 'mostrar-fundo');
-            ffi.h3FundoOculto.value = v;
-          });
-        }),
-      ));
-    }
-    acao(Icons.notifications, 'Notificar usuário',
-        'Envia um aviso no chat da máquina', () => notificarH3(ffi));
-    if (podeControlar &&
-        (pi.platform == kPeerPlatformWindows ||
-            pi.platform == kPeerPlatformMacOS)) {
-      acao(Icons.public, 'Abrir site', 'Abre um endereço http(s) na máquina',
-          () => _abrirSite(rodar));
-    }
     if (podeControlar) {
-      acao(Icons.integration_instructions, 'Executar script',
-          'Digita comandos no terminal remoto', () => scriptH3(ffi));
       final playbooks = playbooksPara(pi.platform);
       if (playbooks.isNotEmpty) {
-        acao(
+        ferramenta(
             Icons.playlist_play_rounded,
             'Playbooks rápidos',
             'Automações guiadas de diagnóstico e reparo',
             () => _abrirSub('Playbooks rápidos',
-                (ctx) => _construirPlaybooks(ctx, pi.platform, playbooks)));
+                (ctx) => _construirPlaybooks(ctx, pi.platform, playbooks)),
+            ativo: false);
       }
-      acao(
+      ferramenta(
           Icons.health_and_safety_outlined,
           'Diagnóstico rápido',
           'Exibe CPU, RAM, disco e rede em 1 clique',
           () => _diagnosticoRapido(pi.platform));
+      ferramenta(Icons.integration_instructions_rounded, 'Executar script',
+          'Digita comandos no terminal remoto', () => scriptH3(ffi));
+    }
+    if (podeControlar &&
+        (pi.platform == kPeerPlatformWindows ||
+            pi.platform == kPeerPlatformMacOS)) {
+      ferramenta(Icons.public_rounded, 'Abrir site',
+          'Abre um endereço http(s) na máquina', () => _abrirSite(rodar));
     }
     if (podeControlar && pi.platform == kPeerPlatformWindows) {
-      acao(
-          Icons.monitor_heart,
+      ferramenta(
+          Icons.monitor_heart_outlined,
           'Gerenciador de Tarefas',
           'Abre o Gerenciador de Tarefas',
           () => rodar(const H3Comando.executar('Tarefas', 'taskmgr')));
-      acao(
-          Icons.terminal,
+      ferramenta(
+          Icons.terminal_rounded,
           'PowerShell',
           'Abre o terminal PowerShell',
           () => rodar(const H3Comando.executar('PowerShell', 'powershell')));
     }
+    if (kH3IaBuild && !isWeb) {
+      ferramenta(Icons.smart_toy_outlined, 'Assistente IA',
+          'Abre o painel do assistente', ffi.aiAgentModel.togglePanel);
+    }
+
+    // Ações atendidas pelo agente só aparecem se a máquina já souber atendê-las.
+    final agente = podeControlar && pi.platformAdditions[kH3Acoes] == true;
+    final windows = pi.platform == kPeerPlatformWindows;
     if (podeControlar && m.permissions['clipboard'] != false) {
-      acao(
-          Icons.content_paste,
+      suporte(
+          Icons.content_paste_rounded,
           'Enviar cópia',
           'Envia sua área de transferência',
           () => bind.sessionToggleOption(
               sessionId: ffi.sessionId, value: 'h3-enviar-copia'));
       if (agente) {
-        acao(Icons.download, 'Trazer cópia',
+        suporte(Icons.download_rounded, 'Trazer cópia',
             'Copia o texto selecionado na máquina',
             () => pedirAcaoH3(ffi, 'trazer-copia'));
       }
     }
-    acao(Icons.content_paste_go, 'Digitar cópia',
+    suporte(Icons.content_paste_go_rounded, 'Digitar cópia',
         'Digita o texto copiado como teclas',
         controles[kShortcutActionSendClipboardKeystrokes]);
+    suporte(Icons.notifications_outlined, 'Notificar usuário',
+        'Envia um aviso no chat da máquina', () => notificarH3(ffi));
     if (agente) {
-      acao(Icons.group_add, 'Convidar técnico',
+      suporte(Icons.group_add_outlined, 'Convidar técnico',
           'Gera convite para outra pessoa acessar',
           () => pedirAcaoH3(ffi, 'convite'));
     }
     if (m.isPeerAndroid) {
-      acao(
-          Icons.phone_android,
+      suporte(
+          Icons.phone_android_rounded,
           'Ações do celular',
           'Botões de navegação e volume',
           () => ffi.dialogManager.setMobileActionsOverlayVisible(
               !ffi.dialogManager.mobileActionsOverlayVisible.value));
     }
-    if (kH3IaBuild && !isWeb) {
-      acao(Icons.smart_toy_outlined, 'Assistente IA',
-          'Abre o painel do assistente', ffi.aiAgentModel.togglePanel);
+    suporte(Icons.restart_alt_rounded, 'Reiniciar PC',
+        'Reinicia o computador remoto',
+        controles[kShortcutActionRestartRemote]);
+    if (telaCheia && !isMacOS && !isWebDesktop) {
+      suporte(
+          Icons.minimize_rounded,
+          'Minimizar janela',
+          'Recolhe a janela da sessão',
+          () => WindowController.fromWindowId(stateGlobal.windowId).minimize());
     }
 
     final privacidade =
@@ -295,6 +297,26 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     final travas = _travas(t);
     final acoesExtras = widget.acoes();
     final ajustesLista = widget.ajustes();
+
+    final itensPrivacidade = <Widget>[
+      if (agente && pi.platform != kPeerPlatformMacOS)
+        Obx(() {
+          final oculto = ffi.h3FundoOculto.value;
+          return _chave(
+              t,
+              Icons.wallpaper_rounded,
+              'Ocultar plano de fundo',
+              'Deixa o fundo neutro durante o suporte',
+              oculto, (v) {
+            pedirAcaoH3(ffi, v ? 'ocultar-fundo' : 'mostrar-fundo');
+            ffi.h3FundoOculto.value = v;
+          });
+        }),
+      for (final p in privacidade)
+        _chaveWidget(
+            t, Icons.visibility_off_outlined, p.child, p.value, p.onChanged),
+      ...travas,
+    ];
 
     final itensArquivos = <({String busca, Widget widget})>[
       if (podeControlar && m.permissions['file'] != false)
@@ -326,7 +348,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
         busca: 'reiniciar conexao reconectar tela',
         widget: _item(
             t,
-            Icons.sync,
+            Icons.sync_rounded,
             'Reiniciar conexão',
             'Reconecta a sessão de tela',
             () => ffi.ffiModel
@@ -337,7 +359,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
           busca: 'reiniciar agente servico tela',
           widget: _item(
               t,
-              Icons.restart_alt,
+              Icons.restart_alt_rounded,
               'Reiniciar agente',
               'Reinicia o serviço do agente de tela',
               () => confirmarAcaoH3(
@@ -350,7 +372,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
           busca: 'recuperar conexao reinstalar agente',
           widget: _item(
               t,
-              Icons.medical_services,
+              Icons.medical_services_outlined,
               'Recuperar conexão',
               'Reinstala o agente de tela — use se nada mais resolver',
               () => confirmarAcaoH3(
@@ -362,16 +384,6 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
               cor: t.perigo),
         ),
       ],
-      (
-        busca: 'encerrar sessao desconectar fechar sair',
-        widget: _item(t, Icons.close_rounded, 'Encerrar sessão',
-            'Desconecta desta máquina', () async {
-          if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
-            return;
-          }
-          closeConnection(id: id);
-        }, cor: t.perigo),
-      ),
     ];
 
     final termo = _normalizar(_busca.trim());
@@ -380,20 +392,60 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     final resultadosBusca = termo.isEmpty
         ? const <Widget>[]
         : <Widget>[
-            for (final i in itensControle)
+            if ('ctrl alt del seguranca'.contains(termo) &&
+                controles[kShortcutActionSendCtrlAltDel] != null)
+              _item(
+                  t,
+                  Icons.keyboard_rounded,
+                  'Ctrl+Alt+Del',
+                  'Envia combinação de segurança',
+                  controles[kShortcutActionSendCtrlAltDel]!),
+            if ('bloquear sessao tela'.contains(termo) &&
+                controles[kShortcutActionInsertLock] != null)
+              _item(
+                  t,
+                  Icons.lock_rounded,
+                  'Bloquear sessão',
+                  'Bloqueia a tela do usuário remoto',
+                  controles[kShortcutActionInsertLock]!),
+            if ('capturar tela screenshot print'.contains(termo) &&
+                controles[kShortcutActionScreenshot] != null)
+              _item(
+                  t,
+                  Icons.photo_camera_rounded,
+                  'Capturar tela',
+                  'Salva uma captura da tela',
+                  controles[kShortcutActionScreenshot]!),
+            if ('atualizar tela refresh recarregar'.contains(termo) &&
+                controles[kShortcutActionRefresh] != null)
+              _item(
+                  t,
+                  Icons.refresh_rounded,
+                  'Atualizar tela',
+                  'Recarrega a imagem da sessão',
+                  controles[kShortcutActionRefresh]!),
+            if ('tela cheia fullscreen expandir janela'.contains(termo))
+              _chave(
+                  t,
+                  telaCheia
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                  'Tela cheia',
+                  'Expande a janela da sessão',
+                  telaCheia,
+                  (v) => stateGlobal.setFullscreen(v)),
+            for (final i in itensFerramentas)
+              if (i.busca.contains(termo)) i.widget,
+            for (final i in itensSuporte)
               if (i.busca.contains(termo)) i.widget,
             for (final p in playbooks)
               if (_normalizar('${p.titulo} ${p.descricao}').contains(termo))
                 _itemPlaybook(t, pi.platform, p),
-            if ('comandos rapidos atalhos terminais cmd regedit servicos diagnostico'
+            if ('comandos rapidos atalhos terminais cmd regedit servicos diagnostico controle'
                 .contains(termo))
               ...acoesExtras,
-            if ('modo privacidade ocultar tela'.contains(termo))
-              for (final p in privacidade)
-                _chaveWidget(
-                    t, Icons.visibility_off, p.child, p.value, p.onChanged),
-            if ('travar teclado mouse bloquear usuario'.contains(termo))
-              ...travas,
+            if ('modo privacidade ocultar tela fundo papel parede'.contains(termo))
+              ...itensPrivacidade,
             if ('selecionar tela monitor exibicao resolucao escala qualidade codec teclado cursor chat chamada voz'
                 .contains(termo))
               ...ajustesLista,
@@ -405,88 +457,23 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
 
     return Material(
       color: t.painel,
-      elevation: 12,
+      elevation: 16,
       shape: Border(right: BorderSide(color: t.linha)),
       child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-          child: Row(children: [
-            if (_subtitulo != null)
-              IconButton(
-                tooltip: translate('Back'),
-                icon: Icon(Icons.arrow_back, color: t.texto, size: 20),
-                onPressed: _fecharSub,
-              )
-            else
-              const SizedBox(width: 8),
-            Expanded(
-              child: Text(_subtitulo ?? pi.hostname,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: t.texto, fontWeight: FontWeight.w700)),
-            ),
-            IconButton(
-              tooltip: translate('Close'),
-              icon: Icon(Icons.close, color: t.apagado, size: 20),
-              onPressed: () {
-                _fecharSub();
-                ffi.h3PainelAberto.value = false;
-              },
-            ),
-          ]),
-        ),
-        Divider(height: 1, color: t.linha),
-        if (_subtitulo == null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-            child: TextField(
-              controller: _buscaCtrl,
-              onChanged: (v) => setState(() => _busca = v),
-              style: TextStyle(color: t.texto, fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'Buscar função...',
-                hintStyle: TextStyle(color: t.apagado, fontSize: 13),
-                prefixIcon: Icon(Icons.search, color: t.apagado, size: 18),
-                suffixIcon: _busca.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(Icons.close, color: t.apagado, size: 16),
-                        onPressed: () {
-                          _buscaCtrl.clear();
-                          setState(() => _busca = '');
-                        },
-                      )
-                    : null,
-                isDense: true,
-                filled: true,
-                fillColor: t.painel2,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: t.linha),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: t.linha),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: t.destaque),
-                ),
-              ),
-            ),
-          ),
+        _cabecalho(t, m),
+        if (_subtitulo == null) _barraBusca(t),
+        if (_subtitulo == null && termo.isEmpty) _barraAbas(t),
         Expanded(
           child: IndexedStack(
             index: _subtitulo != null && _construirSub != null ? 1 : 0,
             children: [
               if (termo.isNotEmpty)
                 ListView(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                   children: resultadosBusca.isEmpty
                       ? [
                           Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            padding: const EdgeInsets.symmetric(vertical: 32),
                             child: Text(
                               'Nenhuma função encontrada para "$_busca".',
                               textAlign: TextAlign.center,
@@ -495,28 +482,50 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
                             ),
                           ),
                         ]
-                      : resultadosBusca,
+                      : [
+                          _grupo(t, 'Resultados', resultadosBusca),
+                        ],
                 )
               else
-                ListView(padding: const EdgeInsets.all(14), children: [
-                  _resumoSessao(t, m),
-                  _titulo(t, 'Controle remoto'),
-                  for (final i in itensControle) i.widget,
-                  ...acoesExtras,
-                  if (privacidade.isNotEmpty || travas.isNotEmpty) ...[
-                    _titulo(t, 'Sessão'),
-                    for (final p in privacidade)
-                      _chaveWidget(
-                          t, Icons.visibility_off, p.child, p.value, p.onChanged),
-                    ...travas,
+                ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                  children: [
+                    if (_aba == 0) ...[
+                      if (itensRapidos.isNotEmpty) ...[
+                        _gradeRapida(itensRapidos),
+                        const SizedBox(height: 12),
+                      ],
+                      if (itensFerramentas.isNotEmpty || acoesExtras.isNotEmpty)
+                        _grupo(t, 'Ferramentas e automação', [
+                          for (final i in itensFerramentas) i.widget,
+                          ...acoesExtras,
+                        ]),
+                      if (itensSuporte.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _grupo(t, 'Área de transferência e suporte', [
+                          for (final i in itensSuporte) i.widget,
+                        ]),
+                      ],
+                    ] else if (_aba == 1) ...[
+                      if (itensPrivacidade.isNotEmpty) ...[
+                        _grupo(t, 'Privacidade e travas', itensPrivacidade),
+                        const SizedBox(height: 12),
+                      ],
+                      if (ajustesLista.isNotEmpty) ...[
+                        _grupo(t, 'Tela, entrada e comunicação', ajustesLista),
+                        const SizedBox(height: 12),
+                      ],
+                      if (itensArquivos.isNotEmpty)
+                        _grupo(t, 'Arquivos', [
+                          for (final i in itensArquivos) i.widget,
+                        ]),
+                    ] else ...[
+                      _grupo(t, 'Conexão e agente', [
+                        for (final i in itensConexao) i.widget,
+                      ]),
+                    ],
                   ],
-                  _titulo(t, 'Ajustes'),
-                  ...ajustesLista,
-                  _titulo(t, 'Arquivos'),
-                  for (final i in itensArquivos) i.widget,
-                  _titulo(t, 'Conexão'),
-                  for (final i in itensConexao) i.widget,
-                ]),
+                ),
               if (_subtitulo != null && _construirSub != null)
                 ListView(
                   padding: const EdgeInsets.all(14),
@@ -527,7 +536,294 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
             ],
           ),
         ),
+        if (_subtitulo == null) _rodape(t),
       ]),
+    );
+  }
+
+  Widget _cabecalho(H3Tokens t, FfiModel m) {
+    if (_subtitulo != null) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(6, 8, 8, 8),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: t.linha)),
+        ),
+        child: Row(children: [
+          IconButton(
+            tooltip: translate('Back'),
+            icon: Icon(Icons.arrow_back_rounded, color: t.texto, size: 20),
+            onPressed: _fecharSub,
+          ),
+          Expanded(
+            child: Text(_subtitulo!,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: t.texto, fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
+          IconButton(
+            tooltip: translate('Close'),
+            icon: Icon(Icons.close_rounded, color: t.apagado, size: 20),
+            onPressed: () {
+              _fecharSub();
+              ffi.h3PainelAberto.value = false;
+            },
+          ),
+        ]),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.linha)),
+      ),
+      child: _resumoSessao(t, m),
+    );
+  }
+
+  Widget _barraBusca(H3Tokens t) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+      child: SizedBox(
+        height: 36,
+        child: TextField(
+          controller: _buscaCtrl,
+          onChanged: (v) => setState(() => _busca = v),
+          style: TextStyle(color: t.texto, fontSize: 12.5),
+          decoration: InputDecoration(
+            hintText: 'Buscar função...',
+            hintStyle: TextStyle(color: t.apagado, fontSize: 12.5),
+            prefixIcon: Icon(Icons.search_rounded, color: t.apagado, size: 17),
+            suffixIcon: _busca.isNotEmpty
+                ? IconButton(
+                    icon: Icon(Icons.close_rounded, color: t.apagado, size: 15),
+                    onPressed: () {
+                      _buscaCtrl.clear();
+                      setState(() => _busca = '');
+                    },
+                  )
+                : null,
+            isDense: true,
+            filled: true,
+            fillColor: t.painel2,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: t.linha),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: t.linha),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: t.destaque),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _barraAbas(H3Tokens t) {
+    const abas = [
+      (icone: Icons.bolt_rounded, label: 'Ações'),
+      (icone: Icons.tune_rounded, label: 'Sessão'),
+      (icone: Icons.dns_outlined, label: 'Sistema'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: t.painel2,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: t.linha),
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < abas.length; i++)
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(7),
+                  onTap: () => setState(() => _aba = i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _aba == i
+                          ? t.destaque.withOpacity(0.16)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(7),
+                      border: _aba == i
+                          ? Border.all(color: t.destaque.withOpacity(0.4))
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(abas[i].icone,
+                            size: 14,
+                            color: _aba == i ? t.destaque : t.apagado),
+                        const SizedBox(width: 5),
+                        Text(
+                          abas[i].label,
+                          style: TextStyle(
+                            color: _aba == i ? t.destaque : t.apagado,
+                            fontSize: 12,
+                            fontWeight:
+                                _aba == i ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _gradeRapida(List<Widget> itens) {
+    return LayoutBuilder(
+      builder: (_, c) {
+        const gap = 8.0;
+        final w = (c.maxWidth - gap * 2) / 3;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final item in itens) SizedBox(width: w, child: item),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _acaoRapida(
+      H3Tokens t, IconData icone, String label, VoidCallback aoTocar,
+      {bool ativo = false, Color? corAtiva}) {
+    final cor = ativo ? (corAtiva ?? t.destaque) : t.destaque;
+    return Material(
+      color: ativo ? cor.withOpacity(0.14) : t.painel2,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: aoTocar,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+                color: ativo ? cor.withOpacity(0.55) : t.linha),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icone, size: 19, color: cor),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: ativo ? cor : t.texto,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _grupo(H3Tokens t, String titulo, List<Widget> filhos) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 6),
+          child: Text(
+            titulo,
+            style: TextStyle(
+              color: t.apagado,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: t.painel2,
+            borderRadius: BorderRadius.circular(H3Raios.md),
+            border: Border.all(color: t.linha),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < filhos.length; i++) ...[
+                if (i > 0) Divider(height: 1, thickness: 1, color: t.linha),
+                filhos[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _rodape(H3Tokens t) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: t.linha)),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: Material(
+          color: t.perigo.withOpacity(0.12),
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () async {
+              if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
+                return;
+              }
+              closeConnection(id: id);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: t.perigo.withOpacity(0.35)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.power_settings_new_rounded,
+                      size: 16, color: t.perigo),
+                  const SizedBox(width: 7),
+                  Text(
+                    'Encerrar sessão',
+                    style: TextStyle(
+                      color: t.perigo,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -651,98 +947,98 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
                   color: cor, fontSize: 10.5, fontWeight: FontWeight.w600)),
         );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: t.painel2,
-        borderRadius: BorderRadius.circular(H3Raios.md),
-        border: Border.all(color: t.linha),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            _icone(t, iconeSo),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pi.hostname.isNotEmpty ? pi.hostname : id,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: t.texto,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700),
-                  ),
-                  if (sub.isNotEmpty)
-                    Text(sub,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: t.apagado, fontSize: 11)),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: _copiado ? 'Copiado!' : 'Copiar dados da máquina',
-              visualDensity: VisualDensity.compact,
-              icon: Icon(_copiado ? Icons.check : Icons.copy_rounded,
-                  size: 16, color: _copiado ? t.ok : t.apagado),
-              onPressed: () {
-                final info = [
-                  'ID: $id',
-                  if (pi.hostname.isNotEmpty) 'Host: ${pi.hostname}',
-                  if (pi.username.isNotEmpty) 'Usuário: ${pi.username}',
-                  if (pi.platform.isNotEmpty) 'SO: ${pi.platform}',
-                ].join(' | ');
-                Clipboard.setData(ClipboardData(text: info));
-                setState(() => _copiado = true);
-                Future.delayed(const Duration(seconds: 2), () {
-                  if (mounted) setState(() => _copiado = false);
-                });
-              },
-            ),
-          ]),
-          const SizedBox(height: 10),
-          MultiProvider(
-            providers: [
-              ChangeNotifierProvider.value(value: ffi.qualityMonitorModel),
-              ChangeNotifierProvider.value(value: ffi.recordingModel),
-            ],
-            child: Consumer2<QualityMonitorModel, RecordingModel>(
-              builder: (_, qm, rec, __) => Obx(() {
-                final d = qm.data;
-                final direto = m.direct;
-                final privativo = PrivacyModeState.find(id).value;
-                final travaTudo = BlockInputState.find(id).value;
-                final travaTeclado = ffi.h3TravaTeclado.value;
-                final travaMouse = ffi.h3TravaMouse.value;
-                final fundoOculto = ffi.h3FundoOculto.value;
-                final selos = <Widget>[
-                  if (direto != null)
-                    selo(direto ? 'Direta (P2P)' : 'Relay',
-                        direto ? t.ok : t.aviso),
-                  if (d.delay != null && d.delay!.isNotEmpty)
-                    selo(d.delay!, t.info),
-                  if (d.fps != null && d.fps!.isNotEmpty)
-                    selo('${d.fps} fps', t.apagado),
-                  if (d.codecFormat != null && d.codecFormat!.isNotEmpty)
-                    selo(d.codecFormat!, t.apagado),
-                  if (m.viewOnly) selo('Somente leitura', t.aviso),
-                  if (rec.start) selo('Gravando', t.perigo),
-                  if (privativo.isNotEmpty) selo('Privacidade ativa', t.destaque),
-                  if (fundoOculto) selo('Fundo oculto', t.destaque),
-                  if (travaTudo || travaTeclado || travaMouse)
-                    selo('Entrada travada', t.aviso),
-                ];
-                if (selos.isEmpty) return const SizedBox.shrink();
-                return Wrap(spacing: 6, runSpacing: 6, children: selos);
-              }),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          _icone(t, iconeSo),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pi.hostname.isNotEmpty ? pi.hostname : id,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: t.texto,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700),
+                ),
+                if (sub.isNotEmpty)
+                  Text(sub,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.apagado, fontSize: 11)),
+              ],
             ),
           ),
-        ],
-      ),
+          IconButton(
+            tooltip: _copiado ? 'Copiado!' : 'Copiar dados da máquina',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(_copiado ? Icons.check_rounded : Icons.copy_rounded,
+                size: 16, color: _copiado ? t.ok : t.apagado),
+            onPressed: () {
+              final info = [
+                'ID: $id',
+                if (pi.hostname.isNotEmpty) 'Host: ${pi.hostname}',
+                if (pi.username.isNotEmpty) 'Usuário: ${pi.username}',
+                if (pi.platform.isNotEmpty) 'SO: ${pi.platform}',
+              ].join(' | ');
+              Clipboard.setData(ClipboardData(text: info));
+              setState(() => _copiado = true);
+              Future.delayed(const Duration(seconds: 2), () {
+                if (mounted) setState(() => _copiado = false);
+              });
+            },
+          ),
+          IconButton(
+            tooltip: translate('Close'),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close_rounded, color: t.apagado, size: 18),
+            onPressed: () {
+              _fecharSub();
+              ffi.h3PainelAberto.value = false;
+            },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: ffi.qualityMonitorModel),
+            ChangeNotifierProvider.value(value: ffi.recordingModel),
+          ],
+          child: Consumer2<QualityMonitorModel, RecordingModel>(
+            builder: (_, qm, rec, __) => Obx(() {
+              final d = qm.data;
+              final direto = m.direct;
+              final privativo = PrivacyModeState.find(id).value;
+              final travaTudo = BlockInputState.find(id).value;
+              final travaTeclado = ffi.h3TravaTeclado.value;
+              final travaMouse = ffi.h3TravaMouse.value;
+              final fundoOculto = ffi.h3FundoOculto.value;
+              final selos = <Widget>[
+                if (direto != null)
+                  selo(direto ? 'Direta (P2P)' : 'Relay',
+                      direto ? t.ok : t.aviso),
+                if (d.delay != null && d.delay!.isNotEmpty)
+                  selo(d.delay!, t.info),
+                if (d.fps != null && d.fps!.isNotEmpty)
+                  selo('${d.fps} fps', t.apagado),
+                if (d.codecFormat != null && d.codecFormat!.isNotEmpty)
+                  selo(d.codecFormat!, t.apagado),
+                if (m.viewOnly) selo('Somente leitura', t.aviso),
+                if (rec.start) selo('Gravando', t.perigo),
+                if (privativo.isNotEmpty) selo('Privacidade ativa', t.destaque),
+                if (fundoOculto) selo('Fundo oculto', t.destaque),
+                if (travaTudo || travaTeclado || travaMouse)
+                  selo('Entrada travada', t.aviso),
+              ];
+              if (selos.isEmpty) return const SizedBox.shrink();
+              return Wrap(spacing: 5, runSpacing: 5, children: selos);
+            }),
+          ),
+        ),
+      ],
     );
   }
 
@@ -809,35 +1105,28 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
     return r;
   }
 
-  Widget _titulo(H3Tokens t, String texto) => Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 8),
-        child: Text(texto.toUpperCase(),
-            style: TextStyle(
-                color: t.apagado,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6)),
-      );
-
-  Widget _icone(H3Tokens t, IconData icone, {Color? cor, bool ativo = false}) =>
-      Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-            color: ativo ? t.linha2 : t.painel2,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: ativo ? t.destaque : t.linha)),
-        child: Icon(icone, color: cor ?? t.destaque, size: 18),
-      );
+  Widget _icone(H3Tokens t, IconData icone, {Color? cor, bool ativo = false}) {
+    final c = cor ?? t.destaque;
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: ativo ? c.withOpacity(0.18) : c.withOpacity(0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(icone, color: c, size: 17),
+    );
+  }
 
   Widget _chave(H3Tokens t, IconData icone, String titulo, String detalhe,
           bool valor, ValueChanged<bool> aoMudar) =>
       ListTile(
-        contentPadding: EdgeInsets.zero,
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         leading: _icone(t, icone, ativo: valor),
         title: Text(titulo,
             style: TextStyle(
-                color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w600)),
         subtitle:
             Text(detalhe, style: TextStyle(color: t.apagado, fontSize: 11)),
         trailing: Switch(
@@ -851,11 +1140,12 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
   Widget _chaveWidget(H3Tokens t, IconData icone, Widget titulo, bool valor,
           ValueChanged<bool>? aoMudar) =>
       ListTile(
-        contentPadding: EdgeInsets.zero,
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         leading: _icone(t, icone, ativo: valor),
         title: DefaultTextStyle.merge(
             style: TextStyle(
-                color: t.texto, fontSize: 13, fontWeight: FontWeight.w700),
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w600),
             child: titulo),
         trailing: Switch(
           value: valor,
@@ -869,11 +1159,12 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
           VoidCallback acao,
           {Color? cor, bool ativo = false}) =>
       ListTile(
-        contentPadding: EdgeInsets.zero,
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         leading: _icone(t, icone, cor: cor, ativo: ativo),
         title: Text(titulo,
             style: TextStyle(
-                color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w600)),
         subtitle:
             Text(detalhe, style: TextStyle(color: t.apagado, fontSize: 11)),
         onTap: acao,

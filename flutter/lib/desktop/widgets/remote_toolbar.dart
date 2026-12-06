@@ -791,7 +791,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                   builder: (_, dx, child) => FractionalTranslation(
                       translation: Offset(dx, 0), child: child),
                   child: SizedBox(
-                    width: 320,
+                    width: 340,
                     height: area.maxHeight,
                     child: H3PainelSessao(
                         id: widget.id,
@@ -1040,19 +1040,28 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                       margin: const EdgeInsets.symmetric(horizontal: 4),
                       color: t.linha2,
                     ),
-                    _IconMenuButton(
-                      tooltip: 'Menu da sessão',
-                      icon: SizedBox(
-                        width: _ToolbarTheme.buttonSize,
-                        height: _ToolbarTheme.buttonSize,
-                        child: const Icon(Icons.menu_rounded,
-                            color: Colors.white, size: 18),
-                      ),
-                      color: corBotao,
-                      hoverColor: corHover,
-                      onPressed: () => widget.ffi.h3PainelAberto.value =
-                          !widget.ffi.h3PainelAberto.value,
-                    ),
+                    Obx(() {
+                      final aberto = widget.ffi.h3PainelAberto.isTrue;
+                      return _IconMenuButton(
+                        tooltip: aberto
+                            ? 'Fechar menu da sessão'
+                            : 'Menu da sessão',
+                        icon: SizedBox(
+                          width: _ToolbarTheme.buttonSize,
+                          height: _ToolbarTheme.buttonSize,
+                          child: Icon(
+                              aberto
+                                  ? Icons.menu_open_rounded
+                                  : Icons.menu_rounded,
+                              color: Colors.white,
+                              size: 18),
+                        ),
+                        color: aberto ? t.destaque : corBotao,
+                        hoverColor: corHover,
+                        onPressed: () => widget.ffi.h3PainelAberto.value =
+                            !widget.ffi.h3PainelAberto.value,
+                      );
+                    }),
                     Tooltip(
                       message: 'Recolher barra',
                       child: InkWell(
@@ -3676,15 +3685,15 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
           ? t.perigo
           : t.destaque;
       return ListTile(
-        contentPadding: EdgeInsets.zero,
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         leading: Container(
-          width: 36,
-          height: 36,
-          padding: const EdgeInsets.all(7),
+          width: 30,
+          height: 30,
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-              color: t.painel2,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: t.linha)),
+              color: cor.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(8)),
           child: ColorFiltered(
             colorFilter: ColorFilter.mode(cor, BlendMode.srcIn),
             child: widget.icon ?? SvgPicture.asset(widget.assetName!),
@@ -3693,7 +3702,7 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
         title: Text(translate(widget.tooltip),
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),
+                color: t.texto, fontSize: 13, fontWeight: FontWeight.w600)),
         onTap: widget.onPressed,
       );
     }
@@ -3793,15 +3802,15 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
   Widget _linha(BuildContext context) {
     final t = H3Tokens.of(context);
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
       leading: Container(
-        width: 36,
-        height: 36,
-        padding: const EdgeInsets.all(7),
+        width: 30,
+        height: 30,
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-            color: t.painel2,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: t.linha)),
+            color: t.destaque.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(8)),
         child: FittedBox(
           child: ColorFiltered(
             colorFilter: ColorFilter.mode(t.destaque, BlendMode.srcIn),
@@ -3815,8 +3824,8 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
       title: Text(translate(widget.tooltip),
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-              color: t.texto, fontSize: 13, fontWeight: FontWeight.w700)),
-      trailing: Icon(Icons.chevron_right, color: t.apagado, size: 18),
+              color: t.texto, fontSize: 13, fontWeight: FontWeight.w600)),
+      trailing: Icon(Icons.chevron_right_rounded, color: t.apagado, size: 18),
       onTap: () => H3PainelSubpagina.abrir(
         context,
         translate(widget.tooltip),
@@ -3911,20 +3920,28 @@ class _SubmenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_MenuEmLinha.ativo(context)) {
       final t = H3Tokens.of(context);
-      return ExpansionTile(
-        key: key,
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(left: 12),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        iconColor: t.apagado,
-        collapsedIconColor: t.apagado,
-        title: DefaultTextStyle.merge(
-            style: TextStyle(
-                color: t.texto, fontSize: 13, fontWeight: FontWeight.w600),
-            child: child ?? const SizedBox.shrink()),
-        children:
-            menuChildren.map((e) => _buildPointerTrackWidget(e, ffi)).toList(),
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: t.painel2,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: t.linha),
+        ),
+        child: ExpansionTile(
+          key: key,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          iconColor: t.destaque,
+          collapsedIconColor: t.apagado,
+          title: DefaultTextStyle.merge(
+              style: TextStyle(
+                  color: t.texto, fontSize: 13, fontWeight: FontWeight.w600),
+              child: child ?? const SizedBox.shrink()),
+          children:
+              menuChildren.map((e) => _buildPointerTrackWidget(e, ffi)).toList(),
+        ),
       );
     }
     return SubmenuButton(
@@ -3954,25 +3971,29 @@ class MenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_MenuEmLinha.ativo(context)) {
       final t = H3Tokens.of(context);
-      return ListTile(
-        key: key,
-        dense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        title: DefaultTextStyle.merge(
-            style: TextStyle(color: t.texto, fontSize: 13),
-            child: child ?? const SizedBox.shrink()),
-        trailing: trailingIcon,
-        enabled: onPressed != null,
-        onTap: onPressed == null
-            ? null
-            : () {
-                if (ffi != null) {
-                  _menuDismissCallback(ffi!);
-                }
-                onPressed?.call();
-                H3PainelSubpagina.atualizar(context);
-              },
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: ListTile(
+          key: key,
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -2),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          title: DefaultTextStyle.merge(
+              style: TextStyle(color: t.texto, fontSize: 13),
+              child: child ?? const SizedBox.shrink()),
+          trailing: trailingIcon,
+          enabled: onPressed != null,
+          onTap: onPressed == null
+              ? null
+              : () {
+                  if (ffi != null) {
+                    _menuDismissCallback(ffi!);
+                  }
+                  onPressed?.call();
+                  H3PainelSubpagina.atualizar(context);
+                },
+        ),
       );
     }
     return MenuItemButton(
@@ -4007,25 +4028,38 @@ class CkbMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_MenuEmLinha.ativo(context)) {
       final t = H3Tokens.of(context);
-      return CheckboxListTile(
-        key: key,
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        activeColor: t.destaque,
-        title: DefaultTextStyle.merge(
-            style: TextStyle(color: t.texto, fontSize: 13),
-            child: child ?? const SizedBox.shrink()),
-        value: value ?? false,
-        onChanged: onChanged == null
-            ? null
-            : (v) {
-                if (ffi != null) {
-                  _menuDismissCallback(ffi!);
-                }
-                onChanged?.call(v);
-                H3PainelSubpagina.atualizar(context);
-              },
+      final ativo = value ?? false;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: CheckboxListTile(
+          key: key,
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -2),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          checkboxShape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          tileColor: ativo ? t.destaque.withOpacity(0.08) : null,
+          controlAffinity: ListTileControlAffinity.leading,
+          activeColor: t.destaque,
+          checkColor: t.destaqueTinta,
+          title: DefaultTextStyle.merge(
+              style: TextStyle(
+                  color: t.texto,
+                  fontSize: 13,
+                  fontWeight: ativo ? FontWeight.w600 : FontWeight.w400),
+              child: child ?? const SizedBox.shrink()),
+          value: ativo,
+          onChanged: onChanged == null
+              ? null
+              : (v) {
+                  if (ffi != null) {
+                    _menuDismissCallback(ffi!);
+                  }
+                  onChanged?.call(v);
+                  H3PainelSubpagina.atualizar(context);
+                },
+        ),
       );
     }
     return CheckboxMenuButton(
@@ -4066,25 +4100,36 @@ class RdoMenuButton<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_MenuEmLinha.ativo(context)) {
       final t = H3Tokens.of(context);
-      return RadioListTile<T>(
-        key: key,
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        activeColor: t.destaque,
-        title: DefaultTextStyle.merge(
-            style: TextStyle(color: t.texto, fontSize: 13),
-            child: child ?? const SizedBox.shrink()),
-        value: value,
-        groupValue: groupValue,
-        onChanged: onChanged == null
-            ? null
-            : (v) {
-                if (ffi != null && closeOnActivate) {
-                  _menuDismissCallback(ffi!);
-                }
-                onChanged?.call(v);
-                H3PainelSubpagina.atualizar(context);
-              },
+      final selecionado = value == groupValue;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: RadioListTile<T>(
+          key: key,
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -2),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          tileColor: selecionado ? t.destaque.withOpacity(0.10) : null,
+          activeColor: t.destaque,
+          title: DefaultTextStyle.merge(
+              style: TextStyle(
+                  color: selecionado ? t.destaque : t.texto,
+                  fontSize: 13,
+                  fontWeight:
+                      selecionado ? FontWeight.w600 : FontWeight.w400),
+              child: child ?? const SizedBox.shrink()),
+          value: value,
+          groupValue: groupValue,
+          onChanged: onChanged == null
+              ? null
+              : (v) {
+                  if (ffi != null && closeOnActivate) {
+                    _menuDismissCallback(ffi!);
+                  }
+                  onChanged?.call(v);
+                  H3PainelSubpagina.atualizar(context);
+                },
+        ),
       );
     }
     return RadioMenuButton(
