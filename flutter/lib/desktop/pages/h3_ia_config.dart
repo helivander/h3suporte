@@ -325,10 +325,10 @@ class _IaConfigState extends State<IaConfig> {
           ),
           Switch(
               value: v,
-              activeColor: Colors.white,
+              activeColor: H3Cores.painel,
               activeTrackColor: H3Cores.destaque,
               inactiveTrackColor: H3Cores.linha2,
-              inactiveThumbColor: Colors.white,
+              inactiveThumbColor: H3Cores.texto,
               onChanged: (x) => setState(() {
                     f(x);
                     _salvo = false;

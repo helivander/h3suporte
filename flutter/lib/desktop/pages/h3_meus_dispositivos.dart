@@ -857,13 +857,13 @@ class _H3BotaoSuperficieState extends State<_H3BotaoSuperficie> {
           onHover: (v) => setState(() => _hover = v),
           onFocusChange: (v) => setState(() => _foco = v),
           hoverColor: widget.primario
-              ? Colors.white.withOpacity(0.12)
+              ? H3Cores.destaqueTinta.withOpacity(0.12)
               : H3Cores.destaque.withOpacity(0.08),
           focusColor: widget.primario
-              ? Colors.white.withOpacity(0.18)
+              ? H3Cores.destaqueTinta.withOpacity(0.18)
               : H3Cores.destaque.withOpacity(0.14),
           splashColor: widget.primario
-              ? Colors.white.withOpacity(0.2)
+              ? H3Cores.destaqueTinta.withOpacity(0.2)
               : H3Cores.destaque.withOpacity(0.18),
           child: Ink(
             width: widget.largura,

@@ -16,9 +16,8 @@ Future<void> abrirGerenciarH3(
       barrierDismissible: false,
       builder: (_) => Dialog(
         insetPadding: const EdgeInsets.all(24),
-        child: SizedBox(
-          width: 760,
-          height: 620,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 620),
           child: _H3Gerenciar(id: id, nome: nome, senha: senha),
         ),
       ),
@@ -221,18 +220,21 @@ class _H3GerenciarState extends State<_H3Gerenciar> {
   Future<void> _removerCertificado(Map<String, dynamic> c) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Remover o certificado?'),
-        content: Text(
-            '${c['nome']}\n${_lojas[c['loja']]}\n\nRemover um certificado do Windows pode quebrar sites e programas, e não dá para desfazer.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(d, false),
-              child: const Text('Cancelar')),
-          TextButton(
-              onPressed: () => Navigator.pop(d, true),
-              child: Text('Remover', style: TextStyle(color: H3Cores.perigo))),
-        ],
+      builder: (d) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: AlertDialog(
+          title: const Text('Remover o certificado?'),
+          content: Text(
+              '${c['nome']}\n${_lojas[c['loja']]}\n\nRemover um certificado do Windows pode quebrar sites e programas, e não dá para desfazer.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(d, false),
+                child: const Text('Cancelar')),
+            TextButton(
+                onPressed: () => Navigator.pop(d, true),
+                child: Text('Remover', style: TextStyle(color: H3Cores.perigo))),
+          ],
+        ),
       ),
     );
     if (ok != true) return;
@@ -342,7 +344,7 @@ class _H3GerenciarState extends State<_H3Gerenciar> {
                             style: TextStyle(color: H3Cores.texto)),
                         subtitle: Text(
                             _certs
-                                ? '${_lojas[item['loja']]} · vale até ${item['validade']}'
+                                ? '${_lojas[item['loja']]}\nVale até ${item['validade']}'
                                 : '${item['versao']}  ${item['editor']}',
                             style: TextStyle(color: H3Cores.apagado)),
                         trailing: IconButton(

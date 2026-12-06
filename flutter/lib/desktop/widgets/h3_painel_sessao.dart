@@ -578,7 +578,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Menu da sessão',
-                    style: TextStyle(color: t.apagado, fontSize: 10.5)),
+                    style: TextStyle(color: t.apagado, fontSize: 11)),
                 Text(_subtitulo!,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -973,7 +973,7 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
           ),
           child: Text(texto,
               style: TextStyle(
-                  color: cor, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                  color: cor, fontSize: 11, fontWeight: FontWeight.w600)),
         );
 
     return Column(

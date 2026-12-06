@@ -747,7 +747,7 @@ class _H3HomeLayoutState extends State<H3HomeLayout> {
               icone: Icons.north_east,
               cor: H3Cores.destaque,
               titulo: _nomePeer(id),
-              detalhe: 'Você está acessando · $id',
+              detalhe: 'Você está acessando ($id)',
               acao: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (gFFI.userModel.userName.value.isNotEmpty)
                   _registrando.contains(id)
@@ -780,7 +780,7 @@ class _H3HomeLayoutState extends State<H3HomeLayout> {
               icone: Icons.south_west,
               cor: H3Cores.aviso,
               titulo: c.name.isEmpty ? c.peerId : c.name,
-              detalhe: '${_tipoEntrada(c)} neste computador · ${c.peerId}',
+              detalhe: '${_tipoEntrada(c)} neste computador (${c.peerId})',
             ),
         ];
         final ativo = linhas.isNotEmpty;
@@ -1034,9 +1034,9 @@ class _H3HomeLayoutState extends State<H3HomeLayout> {
         final saida = _sessoesSaida.length;
         return _grade([
           _indicador(Icons.layers_outlined, H3Cores.info, 'Sessões ativas',
-              '${saida + entrada}', '$saida saindo · $entrada entrando'),
+              '${saida + entrada}', '$saida saindo, $entrada entrando'),
           _indicador(Icons.desktop_windows_outlined, H3Cores.destaque,
-              'Dispositivos', '${recentes.length}', '$online online · recentes',
+              'Dispositivos', '${recentes.length}', '$online online agora',
               progresso: recentes.isEmpty ? 0 : online / recentes.length),
           _indicador(Icons.star_outline, H3Cores.aviso, 'Favoritos',
               '${gFFI.favoritePeersModel.peers.length}', 'marcados por você'),
@@ -1053,11 +1053,8 @@ class _H3HomeLayoutState extends State<H3HomeLayout> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [H3Cores.painel2, H3Cores.painel]),
-        borderRadius: BorderRadius.circular(18),
+        color: H3Cores.painel2,
+        borderRadius: BorderRadius.circular(H3Raios.lg),
         border: Border.all(color: H3Cores.linha),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
