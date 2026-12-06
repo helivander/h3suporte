@@ -527,9 +527,18 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
                   ],
                 ),
               if (_subtitulo != null && _construirSub != null)
-                ListView(
-                  padding: const EdgeInsets.all(14),
-                  children: _construirSub!(context),
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    dividerTheme: DividerThemeData(
+                      color: t.linha,
+                      thickness: 1,
+                      space: 16,
+                    ),
+                  ),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                    children: _construirSub!(context),
+                  ),
                 )
               else
                 const SizedBox.shrink(),
@@ -544,25 +553,45 @@ class _H3PainelSessaoState extends State<H3PainelSessao> {
   Widget _cabecalho(H3Tokens t, FfiModel m) {
     if (_subtitulo != null) {
       return Container(
-        padding: const EdgeInsets.fromLTRB(6, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: t.linha)),
         ),
         child: Row(children: [
-          IconButton(
-            tooltip: translate('Back'),
-            icon: Icon(Icons.arrow_back_rounded, color: t.texto, size: 20),
-            onPressed: _fecharSub,
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: _fecharSub,
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: t.painel2,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: t.linha),
+              ),
+              child: Icon(Icons.arrow_back_rounded, color: t.texto, size: 18),
+            ),
           ),
+          const SizedBox(width: 10),
           Expanded(
-            child: Text(_subtitulo!,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: t.texto, fontSize: 14, fontWeight: FontWeight.w700)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Menu da sessão',
+                    style: TextStyle(color: t.apagado, fontSize: 10.5)),
+                Text(_subtitulo!,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: t.texto,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700)),
+              ],
+            ),
           ),
           IconButton(
             tooltip: translate('Close'),
-            icon: Icon(Icons.close_rounded, color: t.apagado, size: 20),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close_rounded, color: t.apagado, size: 18),
             onPressed: () {
               _fecharSub();
               ffi.h3PainelAberto.value = false;

@@ -3905,6 +3905,18 @@ class _MenuEmLinha extends InheritedWidget {
   bool updateShouldNotify(_MenuEmLinha old) => false;
 }
 
+/// Evita borda dupla quando um item já está dentro de um card de `_SubmenuButton`.
+class _DentroDeSubgrupo extends InheritedWidget {
+  const _DentroDeSubgrupo({required Widget child}) : super(child: child);
+
+  static bool ativo(BuildContext context) =>
+      context.getElementForInheritedWidgetOfExactType<_DentroDeSubgrupo>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(_DentroDeSubgrupo old) => false;
+}
+
 class _SubmenuButton extends StatelessWidget {
   final List<Widget> menuChildren;
   final Widget? child;
@@ -3927,26 +3939,51 @@ class _SubmenuButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: t.linha),
         ),
-        child: ExpansionTile(
-          key: key,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-          childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          shape: const Border(),
-          collapsedShape: const Border(),
-          iconColor: t.destaque,
-          collapsedIconColor: t.apagado,
-          title: DefaultTextStyle.merge(
-              style: TextStyle(
-                  color: t.texto, fontSize: 13, fontWeight: FontWeight.w600),
-              child: child ?? const SizedBox.shrink()),
-          children:
-              menuChildren.map((e) => _buildPointerTrackWidget(e, ffi)).toList(),
+        clipBehavior: Clip.antiAlias,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: key,
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            iconColor: t.destaque,
+            collapsedIconColor: t.apagado,
+            title: DefaultTextStyle.merge(
+                style: TextStyle(
+                    color: t.texto, fontSize: 13, fontWeight: FontWeight.w600),
+                child: child ?? const SizedBox.shrink()),
+            children: [
+              Divider(height: 1, thickness: 1, color: t.linha),
+              const SizedBox(height: 6),
+              _DentroDeSubgrupo(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: menuChildren
+                      .map((e) => _buildPointerTrackWidget(e, ffi))
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
+    final t = H3Tokens.of(context);
     return SubmenuButton(
       key: key,
-      child: child,
+      style: ButtonStyle(
+        foregroundColor: MaterialStatePropertyAll(t.texto),
+        overlayColor: MaterialStatePropertyAll(t.destaque.withOpacity(0.10)),
+        shape: MaterialStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+        padding: const MaterialStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+      ),
+      child: DefaultTextStyle.merge(
+          style: TextStyle(color: t.texto, fontSize: 13),
+          child: child ?? const SizedBox.shrink()),
       menuChildren:
           menuChildren.map((e) => _buildPointerTrackWidget(e, ffi)).toList(),
       menuStyle: _ToolbarTheme.defaultMenuStyle(context),
@@ -3971,33 +4008,60 @@ class MenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_MenuEmLinha.ativo(context)) {
       final t = H3Tokens.of(context);
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: ListTile(
-          key: key,
-          dense: true,
-          visualDensity: const VisualDensity(vertical: -2),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          title: DefaultTextStyle.merge(
-              style: TextStyle(color: t.texto, fontSize: 13),
-              child: child ?? const SizedBox.shrink()),
-          trailing: trailingIcon,
-          enabled: onPressed != null,
-          onTap: onPressed == null
-              ? null
-              : () {
-                  if (ffi != null) {
-                    _menuDismissCallback(ffi!);
-                  }
-                  onPressed?.call();
-                  H3PainelSubpagina.atualizar(context);
-                },
+      final emSubgrupo = _DentroDeSubgrupo.ativo(context);
+      final tile = ListTile(
+        key: key,
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        title: DefaultTextStyle.merge(
+            style: TextStyle(
+                color: onPressed != null ? t.texto : t.apagado,
+                fontSize: 13,
+                fontWeight: FontWeight.w500),
+            child: child ?? const SizedBox.shrink()),
+        trailing: trailingIcon,
+        enabled: onPressed != null,
+        onTap: onPressed == null
+            ? null
+            : () {
+                if (ffi != null) {
+                  _menuDismissCallback(ffi!);
+                }
+                onPressed?.call();
+                H3PainelSubpagina.atualizar(context);
+              },
+      );
+      if (emSubgrupo) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 1.5),
+          child: tile,
+        );
+      }
+      return Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(
+          color: t.painel2,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: t.linha),
         ),
+        clipBehavior: Clip.antiAlias,
+        child: tile,
       );
     }
+    final t = H3Tokens.of(context);
     return MenuItemButton(
         key: key,
+        style: ButtonStyle(
+          foregroundColor: MaterialStatePropertyAll(
+              onPressed != null ? t.texto : t.apagado),
+          overlayColor: MaterialStatePropertyAll(t.destaque.withOpacity(0.10)),
+          shape: MaterialStatePropertyAll(
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+          padding: const MaterialStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+        ),
         onPressed: onPressed != null
             ? () {
                 if (ffi != null) {
@@ -4029,41 +4093,65 @@ class CkbMenuButton extends StatelessWidget {
     if (_MenuEmLinha.ativo(context)) {
       final t = H3Tokens.of(context);
       final ativo = value ?? false;
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: CheckboxListTile(
-          key: key,
-          dense: true,
-          visualDensity: const VisualDensity(vertical: -2),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          checkboxShape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          tileColor: ativo ? t.destaque.withOpacity(0.08) : null,
-          controlAffinity: ListTileControlAffinity.leading,
-          activeColor: t.destaque,
-          checkColor: t.destaqueTinta,
-          title: DefaultTextStyle.merge(
-              style: TextStyle(
-                  color: t.texto,
-                  fontSize: 13,
-                  fontWeight: ativo ? FontWeight.w600 : FontWeight.w400),
-              child: child ?? const SizedBox.shrink()),
-          value: ativo,
-          onChanged: onChanged == null
-              ? null
-              : (v) {
-                  if (ffi != null) {
-                    _menuDismissCallback(ffi!);
-                  }
-                  onChanged?.call(v);
-                  H3PainelSubpagina.atualizar(context);
-                },
+      final emSubgrupo = _DentroDeSubgrupo.ativo(context);
+      final tile = CheckboxListTile(
+        key: key,
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        checkboxShape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        tileColor: ativo ? t.destaque.withOpacity(0.08) : null,
+        controlAffinity: ListTileControlAffinity.leading,
+        activeColor: t.destaque,
+        checkColor: t.destaqueTinta,
+        title: DefaultTextStyle.merge(
+            style: TextStyle(
+                color: t.texto,
+                fontSize: 13,
+                fontWeight: ativo ? FontWeight.w600 : FontWeight.w400),
+            child: child ?? const SizedBox.shrink()),
+        value: ativo,
+        onChanged: onChanged == null
+            ? null
+            : (v) {
+                if (ffi != null) {
+                  _menuDismissCallback(ffi!);
+                }
+                onChanged?.call(v);
+                H3PainelSubpagina.atualizar(context);
+              },
+      );
+      if (emSubgrupo) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 1.5),
+          child: tile,
+        );
+      }
+      return Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(
+          color: t.painel2,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+              color: ativo ? t.destaque.withOpacity(0.4) : t.linha),
         ),
+        clipBehavior: Clip.antiAlias,
+        child: tile,
       );
     }
+    final t = H3Tokens.of(context);
     return CheckboxMenuButton(
       key: key,
+      style: ButtonStyle(
+        foregroundColor: MaterialStatePropertyAll(t.texto),
+        overlayColor: MaterialStatePropertyAll(t.destaque.withOpacity(0.10)),
+        shape: MaterialStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+        padding: const MaterialStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+      ),
       value: value,
       child: child,
       onChanged: onChanged != null
@@ -4101,40 +4189,65 @@ class RdoMenuButton<T> extends StatelessWidget {
     if (_MenuEmLinha.ativo(context)) {
       final t = H3Tokens.of(context);
       final selecionado = value == groupValue;
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: RadioListTile<T>(
-          key: key,
-          dense: true,
-          visualDensity: const VisualDensity(vertical: -2),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          tileColor: selecionado ? t.destaque.withOpacity(0.10) : null,
-          activeColor: t.destaque,
-          title: DefaultTextStyle.merge(
-              style: TextStyle(
-                  color: selecionado ? t.destaque : t.texto,
-                  fontSize: 13,
-                  fontWeight:
-                      selecionado ? FontWeight.w600 : FontWeight.w400),
-              child: child ?? const SizedBox.shrink()),
-          value: value,
-          groupValue: groupValue,
-          onChanged: onChanged == null
-              ? null
-              : (v) {
-                  if (ffi != null && closeOnActivate) {
-                    _menuDismissCallback(ffi!);
-                  }
-                  onChanged?.call(v);
-                  H3PainelSubpagina.atualizar(context);
-                },
+      final emSubgrupo = _DentroDeSubgrupo.ativo(context);
+      final tile = RadioListTile<T>(
+        key: key,
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        tileColor: selecionado ? t.destaque.withOpacity(0.10) : null,
+        activeColor: t.destaque,
+        title: DefaultTextStyle.merge(
+            style: TextStyle(
+                color: selecionado ? t.destaque : t.texto,
+                fontSize: 13,
+                fontWeight: selecionado ? FontWeight.w600 : FontWeight.w400),
+            child: child ?? const SizedBox.shrink()),
+        value: value,
+        groupValue: groupValue,
+        onChanged: onChanged == null
+            ? null
+            : (v) {
+                if (ffi != null && closeOnActivate) {
+                  _menuDismissCallback(ffi!);
+                }
+                onChanged?.call(v);
+                H3PainelSubpagina.atualizar(context);
+              },
+      );
+      if (emSubgrupo) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 1.5),
+          child: tile,
+        );
+      }
+      return Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(
+          color: t.painel2,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+              color: selecionado ? t.destaque.withOpacity(0.4) : t.linha),
         ),
+        clipBehavior: Clip.antiAlias,
+        child: tile,
       );
     }
+    final t = H3Tokens.of(context);
+    final selecionado = value == groupValue;
     return RadioMenuButton(
       value: value,
       groupValue: groupValue,
+      style: ButtonStyle(
+        foregroundColor: MaterialStatePropertyAll(
+            selecionado ? t.destaque : t.texto),
+        overlayColor: MaterialStatePropertyAll(t.destaque.withOpacity(0.10)),
+        shape: MaterialStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+        padding: const MaterialStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+      ),
       child: child,
       closeOnActivate: closeOnActivate,
       onChanged: onChanged != null
