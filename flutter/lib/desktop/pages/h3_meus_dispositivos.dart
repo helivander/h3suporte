@@ -260,24 +260,27 @@ class _H3MeusDispositivosPageState extends State<H3MeusDispositivosPage> {
   Future<void> _registrar() async {
     final confirmou = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: H3Cores.painel2,
-        title: Text(_esteRegistrado
-            ? 'Gerar nova senha e atualizar a conta?'
-            : 'Registrar este computador na sua conta?'),
-        content: const Text(
-            'Será criada uma nova senha permanente para este computador. A senha permanente atual deixa de valer. '
-            'A nova senha fica guardada, cifrada, na sua conta H3 Suporte: quem entrar na conta em outro app poderá '
-            'acessar este computador sem digitar a senha.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancelar')),
-          TextButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text('Registrar',
-                  style: TextStyle(color: H3Cores.destaque))),
-        ],
+      builder: (c) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: AlertDialog(
+          backgroundColor: H3Cores.painel2,
+          title: Text(_esteRegistrado
+              ? 'Gerar nova senha e atualizar a conta?'
+              : 'Registrar este computador na sua conta?'),
+          content: const Text(
+              'Será criada uma nova senha permanente para este computador. A senha permanente atual deixa de valer. '
+              'A nova senha fica guardada, cifrada, na sua conta H3 Suporte: quem entrar na conta em outro app poderá '
+              'acessar este computador sem digitar a senha.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancelar')),
+            TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text('Registrar',
+                    style: TextStyle(color: H3Cores.destaque))),
+          ],
+        ),
       ),
     );
     if (confirmou != true) return;
@@ -322,21 +325,24 @@ class _H3MeusDispositivosPageState extends State<H3MeusDispositivosPage> {
   Future<void> _remover(H3Dispositivo d) async {
     final confirmou = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: H3Cores.painel2,
-        title: Text('Remover ${d.nome.isEmpty ? d.idFormatado : d.nome}?'),
-        content: const Text(
-            'O ID e a senha deixam de ficar guardados na conta. O computador continua com a senha que tem; '
-            'para acessá-lo de novo por aqui, registre-o outra vez.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancelar')),
-          TextButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text('Remover',
-                  style: TextStyle(color: H3Cores.perigo))),
-        ],
+      builder: (c) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: AlertDialog(
+          backgroundColor: H3Cores.painel2,
+          title: Text('Remover ${d.nome.isEmpty ? d.idFormatado : d.nome}?'),
+          content: const Text(
+              'O ID e a senha deixam de ficar guardados na conta. O computador continua com a senha que tem; '
+              'para acessá-lo de novo por aqui, registre-o outra vez.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancelar')),
+            TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text('Remover',
+                    style: TextStyle(color: H3Cores.perigo))),
+          ],
+        ),
       ),
     );
     if (confirmou != true) return;

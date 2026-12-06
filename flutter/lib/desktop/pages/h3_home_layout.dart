@@ -849,22 +849,25 @@ class _H3HomeLayoutState extends State<H3HomeLayout> {
     final nome = _nomePeer(id);
     final confirmou = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: H3Cores.painel2,
-        title: Text('Registrar $nome em Meus dispositivos?'),
-        content: const Text(
-            'O computador acessado recebe uma nova senha permanente, gerada aqui. A senha permanente que ele tinha '
-            'deixa de valer. A nova senha não aparece nele: fica guardada, cifrada, só na sua conta H3 Suporte, '
-            'para você acessá-lo de novo com um clique em Meus dispositivos.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancelar')),
-          TextButton(
-              onPressed: () => Navigator.pop(c, true),
-              child: Text('Registrar',
-                  style: TextStyle(color: H3Cores.destaque))),
-        ],
+      builder: (c) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: AlertDialog(
+          backgroundColor: H3Cores.painel2,
+          title: Text('Registrar $nome em Meus dispositivos?'),
+          content: const Text(
+              'O computador acessado recebe uma nova senha permanente, gerada aqui. A senha permanente que ele tinha '
+              'deixa de valer. A nova senha não aparece nele: fica guardada, cifrada, só na sua conta H3 Suporte, '
+              'para você acessá-lo de novo com um clique em Meus dispositivos.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancelar')),
+            TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text('Registrar',
+                    style: TextStyle(color: H3Cores.destaque))),
+          ],
+        ),
       ),
     );
     if (confirmou != true) return;
